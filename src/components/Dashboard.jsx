@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { LayoutGrid, Table2, Download, AlertTriangle, ChevronRight, Check, MessageCircle } from "../lib/icons";
 import { STAGES, STAGE_COLORS, PRIORITY_COLORS, STUCK_STAGE_DAYS, STALE_DAYS } from "../lib/constants";
 import { daysSince, isOverdue, toCSV, downloadBlob } from "../lib/helpers";
@@ -10,7 +10,14 @@ function stageDuration(c) {
 }
 
 export default function Dashboard({ allClients, filtered, onSelect, onAddClient, initialView, updateClient, toggleIssue }) {
-  const [view, setView] = useState(initialView || "kanban");
+  const [view, setViewState] = useState(initialView || "kanban");
+  const pipelineRef = useRef(null);
+  // The board/table sits below the status chart and Needs attention list, so
+  // switching views also scrolls it into sight — otherwise the click looks dead.
+  function setView(v) {
+    setViewState(v);
+    requestAnimationFrame(() => pipelineRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
   const [sortKey, setSortKey] = useState("updatedAt");
   const [sortDir, setSortDir] = useState("desc");
 
@@ -212,6 +219,10 @@ export default function Dashboard({ allClients, filtered, onSelect, onAddClient,
         </div>
       )}
 
+      <div ref={pipelineRef} className="pipeline-head">
+        <span className="pipeline-title">Pipeline</span>
+        <span className="pipeline-sub">{view === "kanban" ? "Board view · by stage" : "Table view · all clients"}</span>
+      </div>
       {view === "kanban" ? (
         <div className="kanban">
           {columns.map((stage) => {
