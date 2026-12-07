@@ -1868,3 +1868,62 @@ html[data-font="system-bold"] .kpi-num {
 html[data-font="system-bold"] th {
   font-weight: 700;
 }
+
+/* ===================== Live Support action log ===================== */
+.ls-panel { display: flex; flex-direction: column; gap: 12px; }
+.ls-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ls-add .input { height: 32px; }
+.ls-add-title { flex: 1 1 280px; min-width: 0; }
+.ls-add-client { flex: 0 1 220px; width: auto; }
+.ls-add-owner { flex: 0 0 140px; width: auto; }
+.ls-chips { margin-top: 0; }
+.ls-chip-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 16px;
+  margin-left: 6px; padding: 0 5px; border-radius: 3px; font-size: 10.5px; font-weight: 700;
+  font-family: var(--mono); background: #4B5563; color: #fff;
+}
+.ls-chip-count.has-open { background: #D6544A; }
+
+.ls-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.ls-row {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.ls-row:last-child { border-bottom: none; }
+.ls-row.resolved .ls-row-title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--muted-2); }
+.ls-row-main { flex: 1; min-width: 0; }
+.ls-row-title { font-size: 13px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.ls-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 3px; font-size: 11.5px; color: var(--muted-2); }
+.ls-client-link {
+  display: inline-flex; align-items: center; gap: 3px; border: none; background: none; padding: 0;
+  font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.ls-client-link:hover { color: var(--ink); text-decoration: underline; }
+.ls-owner { width: 130px; height: 28px; font-size: 12px; flex-shrink: 0; }
+
+/* Status is a native select styled as a flat, solid status pill */
+.ls-status {
+  appearance: none; -webkit-appearance: none; flex-shrink: 0; cursor: pointer;
+  min-width: 92px; height: 22px; padding: 0 10px; border: none; border-radius: 4px;
+  font-family: var(--font); font-size: 11px; font-weight: 600; text-align: center; text-align-last: center;
+  color: #fff; background: #4B5563;
+}
+.ls-status:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ls-status option { background: var(--panel); color: var(--ink); }
+.ls-status[data-status="Open"] { background: #D6544A; }
+.ls-status[data-status="In Progress"] { background: #D69E2E; }
+.ls-status[data-status="Resolved"] { background: #2F9E6E; }
+[data-theme="light"] .ls-status[data-status="Open"] { background: #B91C1C; }
+[data-theme="light"] .ls-status[data-status="In Progress"] { background: #B45309; }
+[data-theme="light"] .ls-status[data-status="Resolved"] { background: #15803D; }
+
+.ls-setup { border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: 18px; text-align: center; }
+.ls-setup-title { font-weight: 600; font-size: 13px; }
+.ls-setup-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+@media (max-width: 700px) {
+  .ls-row { flex-wrap: wrap; }
+  .ls-row-main { flex-basis: calc(100% - 110px); }
+  .ls-owner { flex: 1; width: auto; }
+  .ls-add-owner, .ls-add-client { flex: 1 1 45%; }
+}

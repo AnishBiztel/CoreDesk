@@ -8,6 +8,7 @@ import IssueAdder from "./IssueAdder";
 import CommentThread from "./CommentThread";
 import ActivityFeed from "./ActivityFeed";
 import FilesPanel from "./FilesPanel";
+import LiveSupportPanel from "./LiveSupportPanel";
 import DebouncedField from "./DebouncedField";
 import { useConfirm } from "./ConfirmDialog";
 import Pill from "./Pill";
@@ -94,6 +95,7 @@ function EditableTitle({ value, onCommit }) {
 export default function ClientDetail({
   client,
   userEmail,
+  userId,
   isAdmin,
   updateClient,
   addSpec,
@@ -153,6 +155,12 @@ export default function ClientDetail({
   const gatheringAnswered = gatheringItems.filter((q) => q.answer.trim()).length;
   const gtdSteps = c.gtd || [];
   const gtdDone = gtdSteps.filter((s) => s.done).length;
+  const isLiveSupport = c.stage === "Live Support" && !c.churned;
+
+  // If the client leaves Live Support while that tab is open, fall back to Overview.
+  useEffect(() => {
+    if (tab === "support" && !isLiveSupport) setTab("overview");
+  }, [tab, isLiveSupport]);
 
   const primaryAction = c.churned
     ? { label: "Restore client", onClick: () => updateClient(c.id, { churned: false }) }
@@ -286,6 +294,9 @@ export default function ClientDetail({
               <button className={"dp-tab" + (tab === "gtd" ? " active" : "")} onClick={() => setTab("gtd")}>
                 GTD{gtdSteps.length > 0 ? ` ${gtdDone}/${gtdSteps.length}` : ""}
               </button>
+              {isLiveSupport && (
+                <button className={"dp-tab" + (tab === "support" ? " active" : "")} onClick={() => setTab("support")}>Live Support</button>
+              )}
               <button className={"dp-tab" + (tab === "files" ? " active" : "")} onClick={() => setTab("files")}>Files</button>
               <button className={"dp-tab" + (tab === "activity" ? " active" : "")} onClick={() => setTab("activity")}>Activity</button>
             </div>
@@ -524,6 +535,12 @@ export default function ClientDetail({
               </div>
             )}
 
+            {tab === "support" && isLiveSupport && (
+              <div className="section">
+                <div className="section-title">Live support — every action for this client</div>
+                <LiveSupportPanel clients={[c]} fixedClientId={c.id} userEmail={userEmail} userId={userId} isAdmin={isAdmin} />
+              </div>
+            )}
             {tab === "files" && <FilesPanel clientId={c.id} userEmail={userEmail} />}
             {tab === "activity" && <ActivityFeed clientId={c.id} />}
           </div>

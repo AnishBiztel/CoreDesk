@@ -17,6 +17,7 @@ import ClientDetail from "./components/ClientDetail";
 import TrashPanel from "./components/TrashPanel";
 import AddDepartmentModal from "./components/AddDepartmentModal";
 import ProductWorkspace from "./components/product/ProductWorkspace";
+import LiveSupportPage from "./components/LiveSupportPage";
 import TopNav from "./components/TopNav";
 import Logo from "./components/Logo";
 import RightRail from "./components/RightRail";
@@ -388,6 +389,9 @@ export default function Workspace({ session, profile, onOpenSettings }) {
       setProductInitialTab("hardware");
       setMainView("product");
       setSelectedId(null);
+    } else if (tabKey === "support") {
+      setMainView("support");
+      setSelectedId(null);
     } else if (tabKey === "schedule") {
       setMainView("schedule");
       setSelectedId(null);
@@ -436,6 +440,15 @@ export default function Workspace({ session, profile, onOpenSettings }) {
           {mainView === "schedule" && (
             <SchedulePanel clients={clients} session={session} onOpenClient={(id) => { setTopNavTab("clients"); selectClient(id); }} />
           )}
+          {mainView === "support" && (
+            <LiveSupportPage
+              clients={clients}
+              userEmail={userEmail}
+              userId={session?.user?.id}
+              isAdmin={isAdmin}
+              onOpenClient={(id) => { selectClient(id); setForceTabFor({ clientId: id, tab: "support" }); }}
+            />
+          )}
           {mainView === "clientsList" && (
             <ClientsList
               filtered={filtered}
@@ -458,6 +471,7 @@ export default function Workspace({ session, profile, onOpenSettings }) {
           <ClientDetail
             client={selected}
             userEmail={userEmail}
+            userId={session?.user?.id}
             isAdmin={isAdmin}
             updateClient={updateClient}
             addSpec={addSpec}

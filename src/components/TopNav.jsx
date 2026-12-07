@@ -1,11 +1,12 @@
 import { useState } from "react";
 import Logo from "./Logo";
-import { LayoutGrid, Users, Map, Cpu, Plus, CalendarDays, Settings, Trash2, Download, Upload, LogOut, MoreHorizontal, X } from "lucide-react";
+import { LayoutGrid, Users, LifeBuoy, Map, Cpu, Plus, CalendarDays, Settings, Trash2, Download, Upload, LogOut, MoreHorizontal, X } from "lucide-react";
 import { initials } from "../lib/helpers";
 
 const TABS = [
   { key: "overview", label: "Overview", icon: LayoutGrid },
   { key: "clients", label: "Clients", icon: Users },
+  { key: "support", label: "Live Support", icon: LifeBuoy },
   { key: "roadmap", label: "Roadmap", icon: Map },
   { key: "schedule", label: "Schedule", icon: CalendarDays },
   { key: "hardware", label: "Hardware / BOM", icon: Cpu },
@@ -94,7 +95,7 @@ export default function TopNav({
               onClick={() => onNavigate(t.key)}
             >
               <Icon size={19} />
-              <span>{t.label === "Hardware / BOM" ? "Hardware" : t.label}</span>
+              <span>{t.label === "Hardware / BOM" ? "Hardware" : t.label === "Live Support" ? "Support" : t.label}</span>
             </button>
           );
         })}

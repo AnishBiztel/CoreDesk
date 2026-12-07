@@ -80,10 +80,10 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
               {filtered.map((h) => (
                 <tr key={h.id} style={{ cursor: "default" }} onClick={(e) => e.stopPropagation()}>
                   <td style={{ minWidth: 160 }}>
-                    <DebouncedField value={h.name} placeholder="e.g. Industrial camera" onCommit={(v) => onUpdate(h.id, { name: v })} />
+                    <DebouncedField value={h.name} onCommit={(v) => onUpdate(h.id, { name: v })} />
                   </td>
                   <td style={{ minWidth: 130 }}>
-                    <DebouncedField value={h.model} placeholder="Model / SKU" onCommit={(v) => onUpdate(h.id, { model: v })} />
+                    <DebouncedField value={h.model} onCommit={(v) => onUpdate(h.id, { model: v })} />
                   </td>
                   <td>
                     <DebouncedField
@@ -94,7 +94,7 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
                     />
                   </td>
                   <td style={{ minWidth: 110 }}>
-                    <DebouncedField value={h.lead_time} placeholder="e.g. 2 weeks" onCommit={(v) => onUpdate(h.id, { lead_time: v })} />
+                    <DebouncedField value={h.lead_time} onCommit={(v) => onUpdate(h.id, { lead_time: v })} />
                   </td>
                   <td>
                     <select
@@ -115,7 +115,7 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
                     />
                   </td>
                   <td style={{ minWidth: 180 }}>
-                    <DebouncedField value={h.vendor_note} placeholder="e.g. IndiaMART — Acme Traders" onCommit={(v) => onUpdate(h.id, { vendor_note: v })} />
+                    <DebouncedField value={h.vendor_note} onCommit={(v) => onUpdate(h.id, { vendor_note: v })} />
                   </td>
                   <td style={{ minWidth: 150 }}>
                     <select className="input" value={h.client_id || ""} onChange={(e) => onUpdate(h.id, { client_id: e.target.value || null })}>
