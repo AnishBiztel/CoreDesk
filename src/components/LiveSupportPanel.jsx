@@ -318,7 +318,7 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
                 </select>
 
                 {canDelete && (
-                  <button className="icon-btn danger" onClick={() => removeAction(a)} aria-label="Delete action">
+                  <button className="icon-btn danger ls-del" onClick={() => removeAction(a)} aria-label="Delete action">
                     <Trash2 size={13} />
                   </button>
                 )}
