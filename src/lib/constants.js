@@ -1,5 +1,8 @@
 export const STAGES = ["Lead", "Discovery", "POC", "Contract", "Deployed", "Live Support"];
 export const SPEC_STATUSES = ["Draft", "Reviewed with Eng", "Approved", "In Progress", "Shipped"];
+// Stages that count as "live": the client gets the Live Support tab and shows
+// up on the Live Support page.
+export const SUPPORT_STAGES = ["Deployed", "Live Support"];
 export const PRIORITIES = ["Low", "Medium", "High"];
 
 export const STAGE_COLORS = {

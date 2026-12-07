@@ -4,7 +4,7 @@ import {
   LayoutGrid, ClipboardTaskList, FileText, TaskList, LifeBuoy, Attach, History,
   Building, NumberSymbol, ArrowRouting, Flag, BuildingFactory, Person, MessageCircle, ColorIcon,
 } from "../lib/icons";
-import { STAGES, SPEC_STATUSES, PRIORITIES, SPEC_COLORS, STUCK_STAGE_DAYS } from "../lib/constants";
+import { STAGES, SUPPORT_STAGES, SPEC_STATUSES, PRIORITIES, SPEC_COLORS, STUCK_STAGE_DAYS } from "../lib/constants";
 import { handleEnterSave, isOverdue, daysSince, timeAgo } from "../lib/helpers";
 import IssueAdder from "./IssueAdder";
 import CommentThread from "./CommentThread";
@@ -158,7 +158,7 @@ export default function ClientDetail({
   const gatheringAnswered = gatheringItems.filter((q) => q.answer.trim()).length;
   const gtdSteps = c.gtd || [];
   const gtdDone = gtdSteps.filter((s) => s.done).length;
-  const isLiveSupport = c.stage === "Live Support" && !c.churned;
+  const isLiveSupport = SUPPORT_STAGES.includes(c.stage) && !c.churned;
 
   // If the client leaves Live Support while that tab is open, fall back to Overview.
   useEffect(() => {

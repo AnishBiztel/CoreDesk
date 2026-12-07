@@ -1,10 +1,11 @@
 import LiveSupportPanel from "./LiveSupportPanel";
+import { SUPPORT_STAGES } from "../lib/constants";
 
-// Top-level "Live Support" page: every client currently in the Live Support
+// Top-level "Live Support" page: every client currently Deployed or in Live Support
 // stage, with one shared action log so nothing slips through between visits.
 export default function LiveSupportPage({ clients, userEmail, userId, isAdmin, onOpenClient }) {
   const live = clients
-    .filter((c) => c.stage === "Live Support" && !c.churned)
+    .filter((c) => SUPPORT_STAGES.includes(c.stage) && !c.churned)
     .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 
   return (
@@ -17,13 +18,13 @@ export default function LiveSupportPage({ clients, userEmail, userId, isAdmin, o
         <div>
           <h1 className="page-title">Live Support</h1>
           <div className="page-sub">
-            {live.length} client{live.length === 1 ? "" : "s"} in live support · every action logged here, per client
+            {live.length} client{live.length === 1 ? "" : "s"} deployed or in live support · every action logged here, per client
           </div>
         </div>
       </div>
 
       {live.length === 0 ? (
-        <div className="no-items">No clients are in the Live Support stage yet. Move a client to Live Support and it shows up here.</div>
+        <div className="no-items">No clients are Deployed or in Live Support yet. Move a client to either stage and it shows up here.</div>
       ) : (
         <LiveSupportPanel
           clients={live}
