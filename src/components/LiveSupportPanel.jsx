@@ -218,7 +218,6 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
         )}
         <input
           className="input ls-add-title"
-          placeholder="Log an action — e.g. False rejects on line 2, recalibrate lighting"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") addAction(); }}
@@ -285,7 +284,6 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
                     as="textarea"
                     rows={1}
                     className="ls-details"
-                    placeholder="Add details — what happened, what was done, next step"
                     value={a.details || ""}
                     onCommit={(v) => changeDetails(a, v)}
                     onKeyDown={handleEnterSave}

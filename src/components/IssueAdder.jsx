@@ -13,7 +13,6 @@ export default function IssueAdder({ onAdd }) {
     <div className="issue-add">
       <input
         className="input"
-        placeholder="Log a new issue…"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {

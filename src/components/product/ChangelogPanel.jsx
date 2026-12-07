@@ -32,7 +32,7 @@ export default function ChangelogPanel({ items, releases, onAddRelease, onDelete
         <div className="meta-row" style={{ marginTop: 0 }}>
           <div className="meta-field">
             <label>Version / label</label>
-            <input className="input" style={{ width: 160 }} placeholder="v1.4" value={version} onChange={(e) => setVersion(e.target.value)} />
+            <input className="input" style={{ width: 160 }} value={version} onChange={(e) => setVersion(e.target.value)} />
           </div>
           <div className="meta-field">
             <label>Date</label>
@@ -41,7 +41,7 @@ export default function ChangelogPanel({ items, releases, onAddRelease, onDelete
         </div>
         <div style={{ marginTop: 12 }}>
           <div className="field-label">Summary (optional)</div>
-          <textarea className="input" placeholder="One or two lines about this release" value={summary} onChange={(e) => setSummary(e.target.value)} />
+          <textarea className="input" value={summary} onChange={(e) => setSummary(e.target.value)} />
         </div>
         <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={submit}><Plus size={14} /> Add release</button>
       </div>

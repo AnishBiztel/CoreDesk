@@ -45,7 +45,6 @@ export default function FeatureCard({ item, onUpdate, onDelete, defaultOpen }) {
           <div>
             <div className="field-label">Title</div>
             <DebouncedField
-              placeholder="Short, specific title"
               value={item.title}
               onCommit={(v) => onUpdate(item.id, { title: v })}
               onKeyDown={handleEnterSave}
@@ -55,7 +54,6 @@ export default function FeatureCard({ item, onUpdate, onDelete, defaultOpen }) {
             <div className="field-label">Description</div>
             <DebouncedField
               as="textarea"
-              placeholder="What is this, in a sentence or two?"
               value={item.description}
               onCommit={(v) => onUpdate(item.id, { description: v })}
               onKeyDown={handleEnterSave}
@@ -74,7 +72,6 @@ export default function FeatureCard({ item, onUpdate, onDelete, defaultOpen }) {
             <DebouncedField
               as="textarea"
               style={{ minHeight: 120 }}
-              placeholder={"What are we building, and why?\n- key requirement\n- key requirement\n- open question"}
               value={item.notes}
               onCommit={(v) => onUpdate(item.id, { notes: v })}
             />

@@ -71,7 +71,7 @@ export default function Sidebar({
 
       <div className="search-box">
         <Search size={14} color="var(--muted-2)" />
-        <input placeholder="Search clients or specs" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
       <div className="client-list">

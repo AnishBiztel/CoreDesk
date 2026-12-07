@@ -64,7 +64,7 @@ export default function ScheduleEventModal({ initial, isNew, clients, onSave, on
         <div className="cal-form">
           <div className="cal-form-full">
             <label className="field-label" htmlFor="cal-title">Title</label>
-            <input id="cal-title" className="input" autoFocus value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Camera install, POC review, Follow-up call" />
+            <input id="cal-title" className="input" autoFocus value={form.title} onChange={(e) => set({ title: e.target.value })} />
           </div>
 
           <div>
@@ -119,7 +119,7 @@ export default function ScheduleEventModal({ initial, isNew, clients, onSave, on
 
           <div className="cal-form-full">
             <label className="field-label" htmlFor="cal-notes">Notes</label>
-            <textarea id="cal-notes" className="input" rows={3} value={form.notes || ""} onChange={(e) => set({ notes: e.target.value })} placeholder="Optional details" />
+            <textarea id="cal-notes" className="input" rows={3} value={form.notes || ""} onChange={(e) => set({ notes: e.target.value })} />
           </div>
 
           {!isNew && (

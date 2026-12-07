@@ -45,7 +45,7 @@ export default function AddDepartmentModal({ companyName, onSave, onClose }) {
           </div>
           <div className="cal-form-full">
             <label className="field-label" htmlFor="dept-name">New project / department name</label>
-            <input id="dept-name" className="input" autoFocus value={form.departmentName} onChange={(e) => set({ departmentName: e.target.value })} placeholder="e.g. New Plant Rollout" />
+            <input id="dept-name" className="input" autoFocus value={form.departmentName} onChange={(e) => set({ departmentName: e.target.value })} />
           </div>
           <div className="cal-form-full">
             <label className="field-label" htmlFor="dept-stage">Starting stage</label>

@@ -23,7 +23,6 @@ export default function FeatureInbox({ items, onAdd, onUpdate, onDelete }) {
       <div className="issue-add" style={{ marginBottom: 22 }}>
         <input
           className="input"
-          placeholder="Quick-add a title — e.g. 'Add dark mode toggle'…"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}

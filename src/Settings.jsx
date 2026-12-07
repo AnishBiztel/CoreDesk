@@ -121,11 +121,11 @@ export default function Settings({ session, profile, onBack }) {
           <form onSubmit={handleChangePassword}>
             <div className="settings-field">
               <label className="field-label">New password</label>
-              <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="••••••••" autoComplete="new-password" />
+              <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
             </div>
             <div className="settings-field">
               <label className="field-label">Confirm new password</label>
-              <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="••••••••" autoComplete="new-password" />
+              <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
             </div>
             <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Updating…" : "Update password"}</button>
           </form>

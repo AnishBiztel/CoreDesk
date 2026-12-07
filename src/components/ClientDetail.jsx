@@ -285,7 +285,6 @@ export default function ClientDetail({
                 />
                 <DebouncedField
                   className="dp-plain-input"
-                  placeholder="Add a next action"
                   value={c.nextAction || ""}
                   onCommit={(v) => updateClient(c.id, { nextAction: v })}
                   onKeyDown={handleEnterSave}
@@ -315,14 +314,12 @@ export default function ClientDetail({
               label="Department"
               icon={<Building size={16} />}
               value={c.departmentName}
-              placeholder="Add department"
               onCommit={(v) => updateClient(c.id, { departmentName: v })}
             />
             <PropertyRow
               label="Account ID"
               icon={<NumberSymbol size={16} />}
               value={c.accountCode}
-              placeholder="Add account ID"
               mono
               onCommit={(v) => updateClient(c.id, { accountCode: v })}
             />
@@ -347,14 +344,12 @@ export default function ClientDetail({
               label="Industry"
               icon={<BuildingFactory size={16} />}
               value={c.industry}
-              placeholder="Add industry & use case"
               onCommit={(v) => updateClient(c.id, { industry: v })}
             />
             <PropertyRow
               label="Contact"
               icon={<Person size={16} />}
               value={c.contact}
-              placeholder="Add contact"
               onCommit={(v) => updateClient(c.id, { contact: v })}
             />
             <PropertyRow
@@ -385,7 +380,6 @@ export default function ClientDetail({
               <DebouncedField
                 as="textarea"
                 className="dp-plain-textarea"
-                placeholder="Add a summary"
                 value={c.overview || ""}
                 onCommit={(v) => updateClient(c.id, { overview: v })}
                 onKeyDown={handleEnterSave}
@@ -563,25 +557,25 @@ export default function ClientDetail({
                         <div className="spec-body">
                           <div>
                             <div className="field-label">Problem statement</div>
-                            <DebouncedField as="textarea" placeholder="What does the client actually need, in plain terms?" value={spec.problem} onCommit={(v) => updateSpec(c.id, spec.id, { problem: v })} onKeyDown={handleEnterSave} />
+                            <DebouncedField as="textarea" value={spec.problem} onCommit={(v) => updateSpec(c.id, spec.id, { problem: v })} onKeyDown={handleEnterSave} />
                           </div>
                           <div>
                             <div className="field-label">Technical constraints</div>
-                            <DebouncedField as="textarea" placeholder="Accuracy needed, environment, integration points, timelines…" value={spec.constraints} onCommit={(v) => updateSpec(c.id, spec.id, { constraints: v })} onKeyDown={handleEnterSave} />
+                            <DebouncedField as="textarea" value={spec.constraints} onCommit={(v) => updateSpec(c.id, spec.id, { constraints: v })} onKeyDown={handleEnterSave} />
                           </div>
                           <div>
                             <div className="field-label">Scope — in</div>
-                            <DebouncedField as="textarea" placeholder="What we're building for this" value={spec.scopeIn} onCommit={(v) => updateSpec(c.id, spec.id, { scopeIn: v })} onKeyDown={handleEnterSave} />
+                            <DebouncedField as="textarea" value={spec.scopeIn} onCommit={(v) => updateSpec(c.id, spec.id, { scopeIn: v })} onKeyDown={handleEnterSave} />
                           </div>
                           <div>
                             <div className="field-label">Scope — out</div>
-                            <DebouncedField as="textarea" placeholder="What we're explicitly not doing, and why" value={spec.scopeOut} onCommit={(v) => updateSpec(c.id, spec.id, { scopeOut: v })} onKeyDown={handleEnterSave} />
+                            <DebouncedField as="textarea" value={spec.scopeOut} onCommit={(v) => updateSpec(c.id, spec.id, { scopeOut: v })} onKeyDown={handleEnterSave} />
                           </div>
                           <div className="spec-meta-row">
                             <select className="input" style={{ width: "auto" }} value={spec.status} onChange={(e) => updateSpec(c.id, spec.id, { status: e.target.value })}>
                               {SPEC_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                             </select>
-                            <DebouncedField className="input" style={{ width: 140 }} placeholder="Owner" value={spec.owner} onCommit={(v) => updateSpec(c.id, spec.id, { owner: v })} onKeyDown={handleEnterSave} />
+                            <DebouncedField className="input" style={{ width: 140 }} value={spec.owner} onCommit={(v) => updateSpec(c.id, spec.id, { owner: v })} onKeyDown={handleEnterSave} />
                             <span className="updated-note">updated {new Date(spec.updatedAt).toLocaleDateString()}</span>
                           </div>
                           <CommentThread clientId={c.id} targetType="spec" targetId={spec.id} userEmail={userEmail} canDelete={isAdmin} />
@@ -615,7 +609,7 @@ export default function ClientDetail({
                               <span className={"gtd-step-label" + (step.done ? " done" : "")} onClick={() => toggleGtdStep(c.id, step.id)} style={{ cursor: "pointer" }}>{step.label}</span>
                               {step.completedAt && <span className="gtd-step-date">{new Date(step.completedAt).toLocaleDateString()}</span>}
                             </div>
-                            <DebouncedField className="input gtd-note-input" placeholder="Notes — blockers, dates, who's handling it…" value={step.note} onCommit={(v) => updateGtdStep(c.id, step.id, { note: v })} onKeyDown={handleEnterSave} />
+                            <DebouncedField className="input gtd-note-input" value={step.note} onCommit={(v) => updateGtdStep(c.id, step.id, { note: v })} onKeyDown={handleEnterSave} />
                           </div>
                         </div>
                       ))}

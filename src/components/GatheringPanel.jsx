@@ -33,7 +33,6 @@ function GatheringRow({ index, item, onUpdate, onDelete }) {
           <DebouncedField
             as="textarea"
             className="input gq-question-input"
-            placeholder="What do you need to find out from the client?"
             value={item.question}
             onCommit={(v) => onUpdate({ question: v })}
             onKeyDown={handleEnterSave}
@@ -68,7 +67,6 @@ function GatheringRow({ index, item, onUpdate, onDelete }) {
         <div className="gq-answer-row">
           <textarea
             className="input gq-answer-input"
-            placeholder="Enter client response or call notes..."
             value={draftAnswer}
             onChange={(e) => setDraftAnswer(e.target.value)}
             rows={1}
@@ -158,7 +156,6 @@ export default function GatheringPanel({ clientName, items, onAdd, onUpdate, onD
         <Plus size={14} />
         <input
           className="gq-quick-add-input"
-          placeholder="Quick-add new question row"
           value={quickAdd}
           onChange={(e) => setQuickAdd(e.target.value)}
           onKeyDown={(e) => {

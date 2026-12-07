@@ -48,7 +48,7 @@ export default function PropertyRow({ icon, label, type = "text", value, placeho
           onClick={() => openPicker(dateRef)}
           title={empty ? undefined : (formatted || value)}
         >
-          {empty ? (placeholder || "Add date") : formatted || value}
+          {empty ? "—" : formatted || value}
           <input
             ref={dateRef}
             type="date"
@@ -69,7 +69,6 @@ export default function PropertyRow({ icon, label, type = "text", value, placeho
       {type === "text" && (
         <DebouncedField
           className={"dp-prop-value dp-prop-input" + (mono ? " mono" : "")}
-          placeholder={placeholder || "Add " + label.toLowerCase()}
           value={value || ""}
           onCommit={onCommit}
           onKeyDown={handleEnterSave}

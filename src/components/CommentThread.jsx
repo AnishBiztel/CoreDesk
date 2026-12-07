@@ -85,7 +85,6 @@ export default function CommentThread({ clientId, targetType, targetId, userEmai
       <div className="comment-add">
         <input
           className="input"
-          placeholder="Add a comment — use @name to mention a teammate…"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

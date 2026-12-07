@@ -92,7 +92,7 @@ export default function ClientsList({ filtered, onSelect, onAddClient, query, se
       <div className="list-toolbar">
         <div className="list-toolbar-search">
           <Search size={14} color="var(--muted-2)" />
-          <input placeholder="Search clients or specs" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="list-toolbar-chips">
           {["All", ...STAGES, "Churned"].map((s) => (
