@@ -19,6 +19,9 @@ import AddCircleUrl from "../assets/fluent/add_circle.svg";
 import DismissCircleUrl from "../assets/fluent/dismiss_circle.svg";
 import ChatUrl from "../assets/fluent/chat.svg";
 import HistoryUrl from "../assets/fluent/history.svg";
+import BuildingUrl from "../assets/fluent/building.svg";
+import ClockAlarmUrl from "../assets/fluent/clock_alarm.svg";
+import ClockUrl from "../assets/fluent/clock.svg";
 
 const P = {
 "delete": [
@@ -131,6 +134,33 @@ const P = {
 ],
 "error_circle": [
 "M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16m0 10.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5M10 6a.5.5 0 0 0-.5.41v4.68a.5.5 0 0 0 1 0V6.41A.5.5 0 0 0 10 6"
+],
+"attach": [
+"m5.28 10.6 5.3-5.3a2.75 2.75 0 1 1 3.9 3.9L8.1 15.55a1.25 1.25 0 1 1-1.77-1.77L12 8.13a.75.75 0 0 0-1.06-1.06l-5.66 5.66a2.75 2.75 0 0 0 3.89 3.89l6.36-6.36a4.25 4.25 0 0 0-6-6.02l-5.31 5.3a.75.75 0 0 0 1.06 1.07"
+],
+"clipboard_task_list_ltr": [
+"M8.5 2c-.65 0-1.2.42-1.41 1H5.5C4.67 3 4 3.67 4 4.5v12c0 .83.67 1.5 1.5 1.5h9c.83 0 1.5-.67 1.5-1.5v-12c0-.83-.67-1.5-1.5-1.5h-1.59c-.2-.58-.76-1-1.41-1zM8 3.5c0-.28.22-.5.5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5m1.35 4.35L7.6 9.6a.5.5 0 0 1-.69.02l-.75-.69a.5.5 0 1 1 .68-.73l.4.36 1.4-1.41a.5.5 0 1 1 .71.7m0 4.3c.2.2.2.5 0 .7L7.6 14.6a.5.5 0 0 1-.69.02l-.75-.69a.5.5 0 0 1 .68-.73l.4.36 1.4-1.41c.2-.2.52-.2.71 0m1.65.6h2.5a.5.5 0 0 1 0 1H11a.5.5 0 0 1 0-1m-.5-4.5c0-.28.22-.5.5-.5h2.5a.5.5 0 0 1 0 1H11a.5.5 0 0 1-.5-.5"
+],
+"task_list_square_ltr": [
+"M3 6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zm6.35 1.1a.5.5 0 0 0-.7-.7L7.23 7.8l-.4-.35a.5.5 0 0 0-.67.73l.75.69c.2.18.5.17.7-.02zm0 4.3a.5.5 0 0 0-.7 0l-1.42 1.4-.4-.35a.5.5 0 0 0-.67.73l.75.69c.2.18.5.17.7-.02l1.74-1.75a.5.5 0 0 0 0-.7M11 12a.5.5 0 0 0 0 1h2.5a.5.5 0 0 0 0-1zm-.5-4.5c0 .28.22.5.5.5h2.5a.5.5 0 0 0 0-1H11a.5.5 0 0 0-.5.5"
+],
+"building": [
+"M4 3.5C4 2.67 4.67 2 5.5 2h6c.83 0 1.5.67 1.5 1.5V8h1.5c.83 0 1.5.67 1.5 1.5v8a.5.5 0 0 1-.5.5H13v-3.5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0-.5.5V18H4.5a.5.5 0 0 1-.5-.5zm2.75 3a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5m.75 2.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0m-.75 3.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5m3.75-6.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0M9.75 9.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5m.75 2.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0m2.25.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5M12 15v3h-1.5v-3zm-2.5 0H8v3h1.5z"
+],
+"number_symbol": [
+"M8.99 2.88a.75.75 0 0 0-1.48-.26L6.84 6.5H3.75a.75.75 0 0 0 0 1.5h2.83l-.68 4H2.75a.75.75 0 0 0 0 1.5h2.89L5 17.12a.75.75 0 1 0 1.48.26l.67-3.88h4.48L11 17.12a.75.75 0 1 0 1.48.26l.67-3.88h3.1a.75.75 0 0 0 0-1.5h-2.84l.69-4h3.14a.75.75 0 1 0 0-1.5h-2.88l.62-3.62a.75.75 0 0 0-1.48-.26l-.67 3.88H8.37zM8.1 8h4.47l-.68 4H7.42z"
+],
+"arrow_routing": [
+"M14.31 3.15a.5.5 0 0 0-.7.7l2.64 2.65H12A2.5 2.5 0 0 0 9.5 9v2c0 .83-.67 1.5-1.5 1.5h-.04a3 3 0 1 0 0 1H8a2.5 2.5 0 0 0 2.5-2.5V9c0-.83.67-1.5 1.5-1.5h4.25l-2.64 2.65a.5.5 0 1 0 .7.7l3.5-3.5a.5.5 0 0 0 0-.7z"
+],
+"flag": [
+"M5 13h11.5a.5.5 0 0 0 .42-.78L14.1 8l2.82-4.22A.5.5 0 0 0 16.5 3h-12a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 1 0z"
+],
+"building_factory": [
+"M2.94 3.4c.05-.79.7-1.4 1.5-1.4h1.12c.8 0 1.45.61 1.5 1.4l.87 13a1.5 1.5 0 0 1-1.5 1.6H3.57a1.5 1.5 0 0 1-1.5-1.6zM8.44 18q.53-.7.49-1.67L8.4 8.51l3.76-3.38a.5.5 0 0 1 .84.37v3.38l4.16-3.75a.5.5 0 0 1 .84.37v11c0 .83-.67 1.5-1.5 1.5zM16 17v-4.2a.8.8 0 0 0-.8-.8h-3.4a.8.8 0 0 0-.8.8V17z"
+],
+"person": [
+"M10 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8m-5 9a2 2 0 0 0-2 2c0 1.7.83 2.97 2.13 3.8A9 9 0 0 0 10 18c1.85 0 3.58-.39 4.87-1.2A4.4 4.4 0 0 0 17 13a2 2 0 0 0-2-2z"
 ]
 };
 
@@ -195,6 +225,15 @@ export const ChevronDown = makeIcon("chevron_down", "ChevronDown");
 export const CheckCircle2 = makeIcon("checkmark_circle", "CheckCircle2");
 export const CalendarDays = makeIcon("calendar", "CalendarDays");
 export const Calendar = makeIcon("calendar", "Calendar");
+export const Attach = makeIcon("attach", "Attach");
+export const ClipboardTaskList = makeIcon("clipboard_task_list_ltr", "ClipboardTaskList");
+export const TaskList = makeIcon("task_list_square_ltr", "TaskList");
+export const Building = makeIcon("building", "Building");
+export const NumberSymbol = makeIcon("number_symbol", "NumberSymbol");
+export const ArrowRouting = makeIcon("arrow_routing", "ArrowRouting");
+export const Flag = makeIcon("flag", "Flag");
+export const BuildingFactory = makeIcon("building_factory", "BuildingFactory");
+export const Person = makeIcon("person", "Person");
 export const ArrowUpRight = makeIcon("arrow_up_right", "ArrowUpRight");
 export const ArrowLeft = makeIcon("arrow_left", "ArrowLeft");
 export const AlertTriangle = makeIcon("warning", "AlertTriangle");
@@ -218,6 +257,9 @@ const COLOR_URLS = {
   dismiss_circle: DismissCircleUrl,
   chat: ChatUrl,
   history: HistoryUrl,
+  building: BuildingUrl,
+  clock_alarm: ClockAlarmUrl,
+  clock: ClockUrl,
 };
 
 export function ColorIcon({ name, size = 20, className, style, alt = "" }) {

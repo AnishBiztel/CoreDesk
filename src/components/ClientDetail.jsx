@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ChevronRight, ChevronDown, Trash2, Check, Download, X, Calendar,
+  LayoutGrid, ClipboardTaskList, FileText, TaskList, LifeBuoy, Attach, History,
+  Building, NumberSymbol, ArrowRouting, Flag, BuildingFactory, Person, MessageCircle, ColorIcon,
 } from "../lib/icons";
 import { STAGES, SPEC_STATUSES, PRIORITIES, SPEC_COLORS, STUCK_STAGE_DAYS } from "../lib/constants";
 import { handleEnterSave, isOverdue, daysSince, timeAgo } from "../lib/helpers";
@@ -9,6 +11,7 @@ import CommentThread from "./CommentThread";
 import ActivityFeed from "./ActivityFeed";
 import FilesPanel from "./FilesPanel";
 import LiveSupportPanel from "./LiveSupportPanel";
+import LiveSupportSummary from "./LiveSupportSummary";
 import DebouncedField from "./DebouncedField";
 import { useConfirm } from "./ConfirmDialog";
 import Pill from "./Pill";
@@ -213,9 +216,16 @@ export default function ClientDetail({
       </header>
 
       <div className="dp-body">
-        <div className="dp-title-row">
-          <EditableTitle value={c.name} onCommit={(v) => updateClient(c.id, { name: v })} />
-          {c.churned ? <Pill tone="danger">Churned</Pill> : <Pill>{c.stage}</Pill>}
+        <div className="rec-head">
+          <span className="rec-head-icon"><ColorIcon name="building" size={30} /></span>
+          <div className="rec-head-main">
+            <div className="rec-head-kicker">Client</div>
+            <div className="rec-head-title">
+              <EditableTitle value={c.name} onCommit={(v) => updateClient(c.id, { name: v })} />
+              {c.departmentName && <span className="rec-head-dept">· {c.departmentName}</span>}
+              {c.churned && <Pill tone="danger">Churned</Pill>}
+            </div>
+          </div>
         </div>
         {c.churned && (
           <div className="dp-title-meta">
@@ -224,6 +234,14 @@ export default function ClientDetail({
           </div>
         )}
 
+        <div className="rec-highlights">
+          <div><span>Stage</span><b>{c.churned ? "Churned" : c.stage}</b></div>
+          <div><span>Priority</span><b>{c.priority || "Medium"}</b></div>
+          <div><span>Account ID</span><b>{c.accountCode || "—"}</b></div>
+          <div><span>Contact</span><b>{c.contact || "—"}</b></div>
+          <div><span>Last contact</span><b>{c.lastContact ? fmtDate(c.lastContact) : "—"}</b></div>
+        </div>
+
         <StageTrack
           stages={STAGES}
           currentIndex={currentIdx}
@@ -231,11 +249,33 @@ export default function ClientDetail({
           onSelect={(stage) => updateClient(c.id, { stage, churned: false })}
         />
 
-        <div className="dp-columns">
-          <div className="dp-col-main">
-            <div className="dp-section">
-              <div className="dp-section-label">Next action</div>
-              <div className="dp-next-action-row">
+        <div className="rec-main">
+            <div className="dp-tabs">
+              <button className={"dp-tab" + (tab === "overview" ? " active" : "")} onClick={() => setTab("overview")}><LayoutGrid size={16} />Overview</button>
+              <button className={"dp-tab" + (tab === "gathering" ? " active" : "")} onClick={() => setTab("gathering")}>
+                <ClipboardTaskList size={16} />Gathering{gatheringItems.length > 0 ? ` ${gatheringAnswered}/${gatheringItems.length}` : ""}
+              </button>
+              <button className={"dp-tab" + (tab === "specs" ? " active" : "")} onClick={() => setTab("specs")}>
+                <FileText size={16} />Specs{c.specs.length > 0 ? ` ${c.specs.length}` : ""}
+              </button>
+              <button className={"dp-tab" + (tab === "gtd" ? " active" : "")} onClick={() => setTab("gtd")}>
+                <TaskList size={16} />GTD{gtdSteps.length > 0 ? ` ${gtdDone}/${gtdSteps.length}` : ""}
+              </button>
+              {isLiveSupport && (
+                <button className={"dp-tab" + (tab === "support" ? " active" : "")} onClick={() => setTab("support")}><LifeBuoy size={16} />Live Support</button>
+              )}
+              <button className={"dp-tab" + (tab === "files" ? " active" : "")} onClick={() => setTab("files")}><Attach size={16} />Files</button>
+              <button className={"dp-tab" + (tab === "activity" ? " active" : "")} onClick={() => setTab("activity")}><History size={16} />Activity</button>
+            </div>
+
+
+            {tab === "overview" && (
+              <>
+                <div className={"rec-next" + (overdueNextAction ? " overdue" : "")}>
+                  <ColorIcon name="clock_alarm" size={20} />
+                  <div className="rec-next-body">
+                    <div className="rec-next-label">Next action</div>
+                    <div className="dp-next-action-row">
                 <button
                   type="button"
                   className={"dp-checkbox" + (!hasNextAction ? " disabled" : "")}
@@ -265,10 +305,81 @@ export default function ClientDetail({
                   </button>
                 </div>
               </div>
-            </div>
+                  </div>
+                </div>
 
-            <div className="dp-divider" />
+                <div className="dp-section rec-details">
+                  <div className="rec-section-title">Details</div>
+                  <div className="rec-details-grid">
+            <PropertyRow
+              label="Department"
+              icon={<Building size={16} />}
+              value={c.departmentName}
+              placeholder="Add department"
+              onCommit={(v) => updateClient(c.id, { departmentName: v })}
+            />
+            <PropertyRow
+              label="Account ID"
+              icon={<NumberSymbol size={16} />}
+              value={c.accountCode}
+              placeholder="Add account ID"
+              mono
+              onCommit={(v) => updateClient(c.id, { accountCode: v })}
+            />
+            <PropertyRow
+              label="Stage"
+              icon={<ArrowRouting size={16} />}
+              type="select"
+              value={c.churned ? "Churned" : c.stage}
+              options={c.churned ? ["Churned"] : STAGES}
+              disabled={c.churned}
+              onChange={(v) => updateClient(c.id, { stage: v })}
+            />
+            <PropertyRow
+              label="Priority"
+              icon={<Flag size={16} />}
+              type="select"
+              value={c.priority || "Medium"}
+              options={PRIORITIES}
+              onChange={(v) => updateClient(c.id, { priority: v })}
+            />
+            <PropertyRow
+              label="Industry"
+              icon={<BuildingFactory size={16} />}
+              value={c.industry}
+              placeholder="Add industry & use case"
+              onCommit={(v) => updateClient(c.id, { industry: v })}
+            />
+            <PropertyRow
+              label="Contact"
+              icon={<Person size={16} />}
+              value={c.contact}
+              placeholder="Add contact"
+              onCommit={(v) => updateClient(c.id, { contact: v })}
+            />
+            <PropertyRow
+              label="Last contact"
+              icon={<MessageCircle size={16} />}
+              type="date"
+              value={c.lastContact}
+              formatted={c.lastContact ? fmtDate(c.lastContact) + (sinceContact !== null ? ` (${sinceContact === 0 ? "today" : sinceContact + "d ago"})` : "") : ""}
+              onCommit={(v) => updateClient(c.id, { lastContact: v })}
+            />
+            <PropertyRow
+              label="Created"
+              icon={<Calendar size={16} />}
+              type="readonly"
+              value={c.createdAt}
+              formatted={c.createdAt ? fmtDate(c.createdAt.slice(0, 10)) : ""}
+            />
+                  </div>
+                </div>
 
+                {isLiveSupport && (
+                  <LiveSupportSummary clientId={c.id} onViewAll={() => setTab("support")} />
+                )}
+
+                <div className="dp-divider" />
             <div className="dp-section">
               <div className="dp-section-label">Summary</div>
               <DebouncedField
@@ -281,28 +392,7 @@ export default function ClientDetail({
               />
             </div>
 
-            <div className="dp-divider" />
-
-            <div className="dp-tabs">
-              <button className={"dp-tab" + (tab === "overview" ? " active" : "")} onClick={() => setTab("overview")}>Overview</button>
-              <button className={"dp-tab" + (tab === "gathering" ? " active" : "")} onClick={() => setTab("gathering")}>
-                Gathering{gatheringItems.length > 0 ? ` ${gatheringAnswered}/${gatheringItems.length}` : ""}
-              </button>
-              <button className={"dp-tab" + (tab === "specs" ? " active" : "")} onClick={() => setTab("specs")}>
-                Specs{c.specs.length > 0 ? ` ${c.specs.length}` : ""}
-              </button>
-              <button className={"dp-tab" + (tab === "gtd" ? " active" : "")} onClick={() => setTab("gtd")}>
-                GTD{gtdSteps.length > 0 ? ` ${gtdDone}/${gtdSteps.length}` : ""}
-              </button>
-              {isLiveSupport && (
-                <button className={"dp-tab" + (tab === "support" ? " active" : "")} onClick={() => setTab("support")}>Live Support</button>
-              )}
-              <button className={"dp-tab" + (tab === "files" ? " active" : "")} onClick={() => setTab("files")}>Files</button>
-              <button className={"dp-tab" + (tab === "activity" ? " active" : "")} onClick={() => setTab("activity")}>Activity</button>
-            </div>
-
-            {tab === "overview" && (
-              <>
+                <div className="dp-divider" />
                 <div className="dp-section">
                   <div className="dp-section-head">
                     <span className="dp-section-label">Blockers</span>
@@ -543,63 +633,6 @@ export default function ClientDetail({
             )}
             {tab === "files" && <FilesPanel clientId={c.id} userEmail={userEmail} />}
             {tab === "activity" && <ActivityFeed clientId={c.id} />}
-          </div>
-
-          <div className="dp-col-side">
-            <PropertyRow
-              label="Department"
-              value={c.departmentName}
-              placeholder="Add department"
-              onCommit={(v) => updateClient(c.id, { departmentName: v })}
-            />
-            <PropertyRow
-              label="Account ID"
-              value={c.accountCode}
-              placeholder="Add account ID"
-              mono
-              onCommit={(v) => updateClient(c.id, { accountCode: v })}
-            />
-            <PropertyRow
-              label="Stage"
-              type="select"
-              value={c.churned ? "Churned" : c.stage}
-              options={c.churned ? ["Churned"] : STAGES}
-              disabled={c.churned}
-              onChange={(v) => updateClient(c.id, { stage: v })}
-            />
-            <PropertyRow
-              label="Priority"
-              type="select"
-              value={c.priority || "Medium"}
-              options={PRIORITIES}
-              onChange={(v) => updateClient(c.id, { priority: v })}
-            />
-            <PropertyRow
-              label="Industry"
-              value={c.industry}
-              placeholder="Add industry & use case"
-              onCommit={(v) => updateClient(c.id, { industry: v })}
-            />
-            <PropertyRow
-              label="Contact"
-              value={c.contact}
-              placeholder="Add contact"
-              onCommit={(v) => updateClient(c.id, { contact: v })}
-            />
-            <PropertyRow
-              label="Last contact"
-              type="date"
-              value={c.lastContact}
-              formatted={c.lastContact ? fmtDate(c.lastContact) + (sinceContact !== null ? ` (${sinceContact === 0 ? "today" : sinceContact + "d ago"})` : "") : ""}
-              onCommit={(v) => updateClient(c.id, { lastContact: v })}
-            />
-            <PropertyRow
-              label="Created"
-              type="readonly"
-              value={c.createdAt}
-              formatted={c.createdAt ? fmtDate(c.createdAt.slice(0, 10)) : ""}
-            />
-          </div>
         </div>
       </div>
     </div>

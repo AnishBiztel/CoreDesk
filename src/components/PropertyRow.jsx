@@ -20,13 +20,13 @@ function openPicker(ref) {
 // text until you interact with it — no border, no card, just a hover
 // background — and the value itself is the control (an inline input, a
 // native select, or a hidden date input behind the formatted date).
-export default function PropertyRow({ label, type = "text", value, placeholder, options, onCommit, onChange, disabled, mono, formatted }) {
+export default function PropertyRow({ icon, label, type = "text", value, placeholder, options, onCommit, onChange, disabled, mono, formatted }) {
   const dateRef = useRef(null);
   const empty = value === null || value === undefined || value === "";
 
   return (
     <div className="dp-prop-row">
-      <span className="dp-prop-label">{label}</span>
+      <span className="dp-prop-label">{icon && <span className="dp-prop-icon">{icon}</span>}{label}</span>
 
       {type === "select" && (
         <select
