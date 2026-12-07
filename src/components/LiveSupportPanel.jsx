@@ -3,10 +3,11 @@ import { Plus, Trash2, ArrowUpRight } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import {
   SUPPORT_STATUSES, emptyAction, fetchSupportActions, insertSupportAction,
-  updateSupportAction, deleteSupportAction, isMissingSupportTable,
+  updateSupportAction, deleteSupportAction, isMissingSupportTable, fetchSupportLog,
 } from "../lib/liveSupportApi";
+import DebouncedField from "./DebouncedField";
 import { fetchAllProfiles, logActivity } from "../lib/api";
-import { timeAgo, daysSince } from "../lib/helpers";
+import { timeAgo, daysSince, handleEnterSave } from "../lib/helpers";
 import { refreshWhenIdle } from "../lib/editGuard";
 import { useToast } from "./Toast";
 import { useConfirm } from "./ConfirmDialog";
@@ -34,7 +35,8 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
   const [actions, setActions] = useState(null);
   const [missing, setMissing] = useState(false);
   const [owners, setOwners] = useState([]);
-  const [statusFilter, setStatusFilter] = useState("Active"); // Active | All | Open | In Progress | Resolved
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [log, setLog] = useState(null); // Active | All | Open | In Progress | Resolved
   const [clientFilter, setClientFilter] = useState("all");
 
   const [title, setTitle] = useState("");
@@ -42,6 +44,15 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
   const [newClientId, setNewClientId] = useState(fixedClientId || "");
 
   const clientsById = useMemo(() => Object.fromEntries(clients.map((c) => [c.id, c])), [clients]);
+  const clientIdsKey = clients.map((c) => c.id).sort().join(",");
+
+  async function loadLog() {
+    try {
+      setLog(await fetchSupportLog(clients.map((c) => c.id)));
+    } catch {
+      setLog([]);
+    }
+  }
 
   async function load() {
     try {
@@ -54,11 +65,19 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
   }
 
   useEffect(() => {
+    loadLog();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientIdsKey]);
+
+  useEffect(() => {
     load();
     fetchAllProfiles().then(setOwners).catch(() => setOwners([]));
     const channel = supabase
       .channel("live-support-" + (fixedClientId || "all"))
       .on("postgres_changes", { event: "*", schema: "public", table: "live_support_actions" }, () => refreshWhenIdle(load))
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "client_activity" }, (payload) => {
+        if (String(payload.new?.action || "").startsWith("support_action")) refreshWhenIdle(loadLog);
+      })
       .subscribe();
     return () => supabase.removeChannel(channel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,7 +136,8 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
     setTitle("");
     try {
       await insertSupportAction(a, userId);
-      logActivity(clientId, userEmail, "support_action_added", `logged a live support action: "${a.title.slice(0, 60)}"`);
+      await logActivity(clientId, userEmail, "support_action_added", `logged a live support action: "${a.title.slice(0, 60)}"`);
+      loadLog();
     } catch (e) {
       toast.error("Couldn't save action", e.message);
       load();
@@ -128,7 +148,10 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
     setActions((xs) => xs.map((x) => (x.id === a.id ? { ...x, ...patch, updated_at: new Date().toISOString() } : x)));
     try {
       await updateSupportAction(a.id, patch);
-      if (activityDetail) logActivity(a.client_id, userEmail, "support_action_updated", activityDetail);
+      if (activityDetail) {
+        await logActivity(a.client_id, userEmail, "support_action_updated", activityDetail);
+        loadLog();
+      }
     } catch (e) {
       toast.error("Couldn't update action", e.message);
       load();
@@ -144,6 +167,11 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
     );
   }
 
+  function changeDetails(a, details) {
+    if ((details || "") === (a.details || "")) return;
+    patchAction(a, { details }, `updated details on live support action "${a.title.slice(0, 50)}"`);
+  }
+
   function changeOwner(a, owner_email) {
     if (owner_email === a.owner_email) return;
     patchAction(a, { owner_email }, `assigned live support action "${a.title.slice(0, 50)}" to ${ownerName(owner_email)}`);
@@ -155,7 +183,8 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
     setActions((xs) => xs.filter((x) => x.id !== a.id));
     try {
       await deleteSupportAction(a.id);
-      logActivity(a.client_id, userEmail, "support_action_deleted", `deleted live support action "${a.title.slice(0, 50)}"`);
+      await logActivity(a.client_id, userEmail, "support_action_deleted", `deleted live support action "${a.title.slice(0, 50)}"`);
+      loadLog();
     } catch (e) {
       toast.error("Couldn't delete action", e.message);
       load();
@@ -173,7 +202,8 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
     );
   }
 
-  const statusChips = ["Active", ...SUPPORT_STATUSES, "All"];
+  const statusChips = ["All", "Active", ...SUPPORT_STATUSES];
+  const visibleLog = (log || []).filter((e) => clientFilter === "all" || e.client_id === clientFilter);
 
   return (
     <div className="ls-panel">
@@ -250,6 +280,15 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
 
                 <div className="ls-row-main">
                   <div className="ls-row-title">{a.title || "Untitled action"}</div>
+                  <DebouncedField
+                    as="textarea"
+                    rows={1}
+                    className="ls-details"
+                    placeholder="Add details — what happened, what was done, next step"
+                    value={a.details || ""}
+                    onCommit={(v) => changeDetails(a, v)}
+                    onKeyDown={handleEnterSave}
+                  />
                   <div className="ls-row-meta">
                     {pageMode && (
                       <button type="button" className="ls-client-link" onClick={() => onOpenClient && onOpenClient(a.client_id)}>
@@ -257,7 +296,9 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
                       </button>
                     )}
                     <span>Logged {timeAgo(a.created_at)} by {ownerName(a.created_by_email)}</span>
+                    {a.owner_email && <span>· Owner {ownerName(a.owner_email)}</span>}
                     {a.status === "Resolved" && a.resolved_at && <span>· Resolved {timeAgo(a.resolved_at)}</span>}
+                    {a.updated_at && a.updated_at !== a.created_at && <span>· Updated {timeAgo(a.updated_at)}</span>}
                     {openDays !== null && openDays >= 3 && (
                       <span className="badge badge-red" style={{ fontFamily: "var(--font)" }}>Open {openDays}d</span>
                     )}
@@ -286,6 +327,33 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
           })}
         </div>
       )}
+
+      {/* ---------- full log ---------- */}
+      <div className="ls-log">
+        <div className="ls-log-head">
+          <span className="section-title" style={{ marginBottom: 0 }}>Support log</span>
+          <span className="ls-chip-count">{visibleLog.length}</span>
+        </div>
+        {log === null ? (
+          <div className="no-items">Loading…</div>
+        ) : visibleLog.length === 0 ? (
+          <div className="no-items">No support activity yet.</div>
+        ) : (
+          <div className="ls-log-list">
+            {visibleLog.map((e) => (
+              <div key={e.id} className="ls-log-row">
+                <span className="ls-log-time" title={new Date(e.created_at).toLocaleString()}>
+                  {new Date(e.created_at).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                </span>
+                <div className="ls-log-body">
+                  {pageMode && <span className="ls-log-client">{clientLabel(clientsById[e.client_id])}</span>}
+                  <span><b>{ownerName(e.user_email)}</b> {e.detail}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -9,12 +9,16 @@ create table if not exists live_support_actions (
   title text not null default '',
   status text not null default 'Open',          -- Open | In Progress | Resolved
   owner_email text default '',
+  details text default '',
   created_by uuid,
   created_by_email text default '',
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   resolved_at timestamptz
 );
+
+-- Added later: free-text details / resolution notes per action
+alter table live_support_actions add column if not exists details text default '';
 
 alter table live_support_actions enable row level security;
 

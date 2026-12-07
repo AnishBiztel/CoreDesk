@@ -53,3 +53,18 @@ export async function deleteSupportAction(id) {
   const { error } = await supabase.from(TABLE).delete().eq("id", id);
   if (error) throw error;
 }
+
+// Every live-support event (added / status / owner / deleted) from the shared
+// activity log, for the given clients, newest first.
+export async function fetchSupportLog(clientIds) {
+  if (!clientIds || clientIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("client_activity")
+    .select("*")
+    .in("client_id", clientIds)
+    .like("action", "support_action%")
+    .order("created_at", { ascending: false })
+    .limit(300);
+  if (error) throw error;
+  return data || [];
+}
