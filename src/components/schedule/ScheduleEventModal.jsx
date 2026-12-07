@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X } from "lucide-react";
+import { X } from "../../lib/icons";
 import { EVENT_TYPES } from "../../lib/scheduleApi";
 import { PRIORITIES } from "../../lib/constants";
 import { timeToMinutes } from "../../lib/dates";

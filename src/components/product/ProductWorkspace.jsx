@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Inbox, Trello, History, Cpu } from "lucide-react";
+import { Inbox, Trello, History, Cpu } from "../../lib/icons";
 import { supabase } from "../../supabaseClient";
 import {
   fetchFeatures, insertFeature, updateFeature, deleteFeature, emptyFeature,

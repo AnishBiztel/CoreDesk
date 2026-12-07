@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "../lib/icons";
 
 export default function IssueAdder({ onAdd }) {
   const [text, setText] = useState("");

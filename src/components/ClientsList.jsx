@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Search } from "lucide-react";
+import { Download, Search } from "../lib/icons";
 import { daysSince, isOverdue, toCSV, downloadBlob } from "../lib/helpers";
 import { STAGES } from "../lib/constants";
 

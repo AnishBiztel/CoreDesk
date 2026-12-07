@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Plus, Pencil, Trash2, Check, CircleCheck } from "lucide-react";
+import { Download, Plus, Pencil, Trash2, Check, CircleCheck } from "../lib/icons";
 import { handleEnterSave } from "../lib/helpers";
 import { exportToExcel } from "../lib/excel";
 import DebouncedField from "./DebouncedField";

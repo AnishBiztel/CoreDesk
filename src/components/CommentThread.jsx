@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Send, Trash2 } from "lucide-react";
+import { Send, Trash2 } from "../lib/icons";
 import { fetchComments, addComment, deleteComment } from "../lib/api";
 import { timeAgo, initials, parseMentions, handleEnterSave } from "../lib/helpers";
 import { useToast } from "./Toast";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "../../lib/icons";
 import { uid } from "../../lib/helpers";
 import { useConfirm } from "../ConfirmDialog";
 

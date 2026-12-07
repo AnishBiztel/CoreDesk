@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "../lib/icons";
 
 // Ghost "⋯" trigger + a small flat dropdown for secondary actions that
 // don't belong in the panel's one primary button.

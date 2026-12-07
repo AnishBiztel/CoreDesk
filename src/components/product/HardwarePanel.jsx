@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Plus, Trash2, Download } from "lucide-react";
+import { Plus, Trash2, Download } from "../../lib/icons";
 import { HARDWARE_STATUSES, HARDWARE_STATUS_COLORS } from "../../lib/constants";
 import DebouncedField from "../DebouncedField";
 import { exportToExcel } from "../../lib/excel";

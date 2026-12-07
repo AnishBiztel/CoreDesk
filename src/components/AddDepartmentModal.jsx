@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X } from "lucide-react";
+import { X } from "../lib/icons";
 import { STAGES } from "../lib/constants";
 
 export default function AddDepartmentModal({ companyName, onSave, onClose }) {

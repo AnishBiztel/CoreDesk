@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { FileText, Upload, Download, Trash2 } from "lucide-react";
+import { FileText, Upload, Download, Trash2 } from "../lib/icons";
 import { listFiles, uploadFile, getFileUrl, deleteFile } from "../lib/api";
 import { logActivity } from "../lib/api";
 import { useToast } from "./Toast";

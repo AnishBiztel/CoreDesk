@@ -1,15 +1,15 @@
 import { useState } from "react";
 import Logo from "./Logo";
-import { LayoutGrid, Users, LifeBuoy, Map, Cpu, Plus, CalendarDays, Settings, Trash2, Download, Upload, LogOut, MoreHorizontal, X } from "lucide-react";
+import { NavOverview, NavClients, NavSupport, NavRoadmap, NavSchedule, NavHardware, Plus, Settings, Trash2, Download, Upload, LogOut, MoreHorizontal, X } from "../lib/icons";
 import { initials } from "../lib/helpers";
 
 const TABS = [
-  { key: "overview", label: "Overview", icon: LayoutGrid },
-  { key: "clients", label: "Clients", icon: Users },
-  { key: "support", label: "Live Support", icon: LifeBuoy },
-  { key: "roadmap", label: "Roadmap", icon: Map },
-  { key: "schedule", label: "Schedule", icon: CalendarDays },
-  { key: "hardware", label: "Hardware / BOM", icon: Cpu },
+  { key: "overview", label: "Overview", icon: NavOverview },
+  { key: "clients", label: "Clients", icon: NavClients },
+  { key: "support", label: "Live Support", icon: NavSupport },
+  { key: "roadmap", label: "Roadmap", icon: NavRoadmap },
+  { key: "schedule", label: "Schedule", icon: NavSchedule },
+  { key: "hardware", label: "Hardware / BOM", icon: NavHardware },
 ];
 
 export default function TopNav({
@@ -52,7 +52,7 @@ export default function TopNav({
                 className={"navrail-item" + (activeTab === t.key ? " active" : "")}
                 onClick={() => onNavigate(t.key)}
               >
-                <Icon size={16} />
+                <Icon size={20} />
                 <span>{t.label}</span>
               </button>
             );

@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check } from "../lib/icons";
 
 // Salesforce-style path: solid chevron segments, one per stage. Completed
 // segments are filled green with a check, the current stage is filled

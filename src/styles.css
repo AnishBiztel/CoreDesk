@@ -1992,3 +1992,18 @@ html[data-font="system-bold"] th {
 }
 .ls-owner { height: 28px; line-height: 26px; }
 .ls-row select.input.ls-owner { height: 30px; min-height: 30px; padding: 0 8px; line-height: 28px; font-size: 12.5px; }
+
+
+/* ===================== Fluent icons ===================== */
+.cd-icon { display: inline-block; vertical-align: middle; }
+.cd-color-icon { display: inline-block; vertical-align: middle; user-select: none; }
+/* Sidebar: color icons stay full color whether the item is active or not */
+.navrail-item .cd-color-icon, .mobile-tab .cd-color-icon { opacity: 1; }
+/* Activity log: icon in a small white ring instead of the old dot */
+.activity-icon {
+  width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.activity-row { align-items: flex-start; }
+.ls-log-row { align-items: center; }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, ChevronDown, Trash2 } from "lucide-react";
+import { ChevronRight, ChevronDown, Trash2 } from "../../lib/icons";
 import { PRIORITIES, PRIORITY_COLORS, FEATURE_STATUSES, FEATURE_STATUS_COLORS } from "../../lib/constants";
 import { handleEnterSave } from "../../lib/helpers";
 import DebouncedField from "../DebouncedField";

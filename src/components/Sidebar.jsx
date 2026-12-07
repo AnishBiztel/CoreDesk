@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Download, Upload, Trash2, Settings as SettingsIcon, LogOut, Check, X } from "lucide-react";
+import { Search, Download, Upload, Trash2, Settings as SettingsIcon, LogOut, Check, X } from "../lib/icons";
 import { STAGES, PRIORITY_COLORS, STUCK_STAGE_DAYS } from "../lib/constants";
 import { timeAgo, isOverdue, daysSince } from "../lib/helpers";
 import { computeHealthScore } from "../lib/health";

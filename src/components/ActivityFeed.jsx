@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { fetchActivity } from "../lib/api";
 import { timeAgo } from "../lib/helpers";
+import { ColorIcon, activityIconName } from "../lib/icons";
 
 export default function ActivityFeed({ clientId }) {
   const [activity, setActivity] = useState(null);
@@ -23,7 +24,7 @@ export default function ActivityFeed({ clientId }) {
       {activity &&
         activity.map((a) => (
           <div className="activity-row" key={a.id}>
-            <div className="activity-dot" />
+            <span className="activity-icon"><ColorIcon name={activityIconName(a.action)} size={16} /></span>
             <div className="activity-body">
               <div className="activity-text">
                 <b>{a.user_email}</b> {a.detail}

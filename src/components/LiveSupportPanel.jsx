@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo } from "react";
-import { Plus, Trash2, ArrowUpRight } from "lucide-react";
+import { Plus, Trash2, ArrowUpRight } from "../lib/icons";
 import { supabase } from "../supabaseClient";
 import {
   SUPPORT_STATUSES, emptyAction, fetchSupportActions, insertSupportAction,
   updateSupportAction, deleteSupportAction, isMissingSupportTable, fetchSupportLog,
 } from "../lib/liveSupportApi";
 import DebouncedField from "./DebouncedField";
+import { ColorIcon, activityIconName } from "../lib/icons";
 import { fetchAllProfiles, logActivity } from "../lib/api";
 import { timeAgo, daysSince, handleEnterSave } from "../lib/helpers";
 import { refreshWhenIdle } from "../lib/editGuard";
@@ -342,6 +343,7 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
           <div className="ls-log-list">
             {visibleLog.map((e) => (
               <div key={e.id} className="ls-log-row">
+                <span className="activity-icon"><ColorIcon name={activityIconName(e.action)} size={16} /></span>
                 <span className="ls-log-time" title={new Date(e.created_at).toLocaleString()}>
                   {new Date(e.created_at).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                 </span>

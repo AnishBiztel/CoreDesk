@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "../../lib/icons";
 import { supabase } from "../../supabaseClient";
 import { fetchEvents, insertEvent, updateEvent, deleteEvent, emptyEvent, isMissingTable } from "../../lib/scheduleApi";
 import { fetchReleases } from "../../lib/productApi";

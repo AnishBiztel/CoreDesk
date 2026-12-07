@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ChevronRight, ChevronDown, Trash2, Check, Download, X, Calendar,
-} from "lucide-react";
+} from "../lib/icons";
 import { STAGES, SPEC_STATUSES, PRIORITIES, SPEC_COLORS, STUCK_STAGE_DAYS } from "../lib/constants";
 import { handleEnterSave, isOverdue, daysSince, timeAgo } from "../lib/helpers";
 import IssueAdder from "./IssueAdder";

@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { LayoutGrid, Table2, Download, AlertTriangle, ChevronRight, Check, MessageCircle } from "lucide-react";
+import { LayoutGrid, Table2, Download, AlertTriangle, ChevronRight, Check, MessageCircle } from "../lib/icons";
 import { STAGES, STAGE_COLORS, PRIORITY_COLORS, STUCK_STAGE_DAYS, STALE_DAYS } from "../lib/constants";
 import { daysSince, isOverdue, toCSV, downloadBlob } from "../lib/helpers";
 import { computeHealthScore } from "../lib/health";

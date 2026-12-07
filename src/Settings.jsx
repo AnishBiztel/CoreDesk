@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Plus, Trash2, Shield } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Shield } from "./lib/icons";
 import { supabase } from "./supabaseClient";
 import { fetchAllProfiles, setProfileRole, fetchWorkspaceSettings, updateWorkspaceSettings } from "./lib/api";
 import { DEFAULT_GATHERING_QUESTIONS, DEFAULT_GTD_STEPS } from "./lib/constants";

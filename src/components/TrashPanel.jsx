@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "../lib/icons";
 import { fetchTrashedClients, restoreClient, permanentlyDeleteClient } from "../lib/api";
 import { timeAgo } from "../lib/helpers";
 import { useToast } from "./Toast";
