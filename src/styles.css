@@ -2,12 +2,12 @@
 
 :root {
   --bg: #000000;
-  --panel: #0D0E15;
-  --panel-2: #12131A;
-  --panel-3: #17181F;
-  --panel-4: #1C1D25;
-  --line: #1A1B22;
-  --line-soft: #15161C;
+  --panel: #0A0A0A;
+  --panel-2: #111111;
+  --panel-3: #171717;
+  --panel-4: #1E1E1E;
+  --line: #1F1F1F;
+  --line-soft: #161616;
   --line-bright: #27272A;
   --ink: #FFFFFF;
   --muted: #A1A1AA;
@@ -797,7 +797,7 @@ select.input option, select option { background: var(--panel-2); color: var(--in
 .template-row input { flex: 1; }
 
 /* Auth screen */
-.auth-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 30% 20%, #14203A 0%, var(--bg) 55%); }
+.auth-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 30% 20%, #111111 0%, var(--bg) 55%); }
 .auth-card { width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 36px 32px; box-shadow: var(--shadow-2); }
 .auth-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.01em; }
 .auth-logo { width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--accent); display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 13px; }
@@ -901,12 +901,12 @@ select.input option, select option { background: var(--panel-2); color: var(--in
    ========================================================= */
 :root {
   --bg: #000000;
-  --panel: #0d0e15;
-  --panel-2: #12131a;
-  --panel-3: #17181f;
-  --panel-4: #1c1d25;
-  --line: #1a1b22;
-  --line-soft: #15161c;
+  --panel: #0A0A0A;
+  --panel-2: #111111;
+  --panel-3: #171717;
+  --panel-4: #1E1E1E;
+  --line: #1F1F1F;
+  --line-soft: #161616;
   --line-bright: #27272a;
   --ink: #ffffff;
   --muted: #a1a1aa;
@@ -1031,7 +1031,7 @@ button, input, textarea, select { transition: border-color .18s ease, background
 .tabs { border-color: var(--line); gap: 4px; }
 .tab-btn { border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 10px 13px; }
 .tab-btn:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-.tab-btn.active { color: var(--ink); border-bottom-color: var(--accent); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent); }
+.tab-btn.active { color: var(--ink); border-bottom-color: var(--accent); background: none; }
 
 /* Tables */
 .data-table th { color: var(--muted); border-bottom-color: var(--line); }
@@ -1060,7 +1060,7 @@ button, input, textarea, select { transition: border-color .18s ease, background
   background:
     radial-gradient(650px 420px at 50% 10%, rgba(210, 118, 46,.14), transparent 68%),
     radial-gradient(500px 350px at 20% 90%, rgba(53,212,154,.04), transparent 70%),
-    #07090d;
+    #050505;
 }
 .auth-card {
   position: relative;
@@ -1155,9 +1155,7 @@ button, input, textarea, select { transition: border-color .18s ease, background
   padding: 20px 22px 16px;
   border: 1px solid var(--line-bright);
   border-radius: var(--radius-lg);
-  background:
-    radial-gradient(520px 220px at 18% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
-    var(--panel);
+  background: var(--panel);
   box-shadow: var(--shadow-1);
 }
 .project-status-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; }
