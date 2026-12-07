@@ -5,13 +5,46 @@ import {
   SUPPORT_STATUSES, emptyAction, fetchSupportActions, insertSupportAction,
   updateSupportAction, deleteSupportAction, isMissingSupportTable, fetchSupportLog,
 } from "../lib/liveSupportApi";
-import DebouncedField from "./DebouncedField";
 import { ColorIcon, activityIconName } from "../lib/icons";
 import { fetchAllProfiles, logActivity } from "../lib/api";
-import { timeAgo, daysSince, handleEnterSave } from "../lib/helpers";
-import { refreshWhenIdle } from "../lib/editGuard";
+import { timeAgo, daysSince } from "../lib/helpers";
+import { refreshWhenIdle, beginEdit, endEdit } from "../lib/editGuard";
 import { useToast } from "./Toast";
 import { useConfirm } from "./ConfirmDialog";
+
+// Details box: keeps typing local and saves ONCE when you finish — on leaving
+// the box or pressing Enter (Shift+Enter for a new line) — so a single edit
+// writes a single save and a single log entry. Escape cancels the edit.
+function DetailsField({ value, onSave }) {
+  const [draft, setDraft] = useState(value || "");
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setDraft(value || "");
+  }, [value, focused]);
+
+  function finish() {
+    setFocused(false);
+    endEdit();
+    if ((draft || "").trim() !== (value || "").trim()) onSave(draft.trim());
+  }
+
+  return (
+    <textarea
+      rows={1}
+      className="ls-details"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onFocus={() => { setFocused(true); beginEdit(); }}
+      onBlur={finish}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.target.blur(); }
+        if (e.key === "Escape") { setDraft(value || ""); e.stopPropagation(); setTimeout(() => e.target.blur(), 0); }
+      }}
+      aria-label="Details"
+    />
+  );
+}
 
 function clientLabel(c) {
   if (!c) return "Unknown client";
@@ -280,14 +313,7 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
 
                 <div className="ls-row-main">
                   <div className="ls-row-title">{a.title || "Untitled action"}</div>
-                  <DebouncedField
-                    as="textarea"
-                    rows={1}
-                    className="ls-details"
-                    value={a.details || ""}
-                    onCommit={(v) => changeDetails(a, v)}
-                    onKeyDown={handleEnterSave}
-                  />
+                  <DetailsField value={a.details || ""} onSave={(v) => changeDetails(a, v)} />
                   <div className="ls-row-meta">
                     {pageMode && (
                       <button type="button" className="ls-client-link" onClick={() => onOpenClient && onOpenClient(a.client_id)}>
