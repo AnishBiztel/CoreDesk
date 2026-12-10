@@ -2106,3 +2106,73 @@ html[data-font="system-bold"] th {
 @media (max-width: 700px) {
   .rec-highlights.has-product { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ===================== Primary buttons: flat & solid =====================
+   One look for every primary action (New client, Schedule item, Add, Save,
+   Add project…): solid blue, no gradient, no glow, no lift on hover. */
+:root { --btn-primary: #2563EB; --btn-primary-hover: #1D4ED8; --btn-primary-active: #1E40AF; }
+[data-theme="light"] { --btn-primary: #0B5CAB; --btn-primary-hover: #014486; --btn-primary-active: #032D60; }
+
+.btn-primary,
+.dp-btn-primary {
+  background: var(--btn-primary) !important;
+  border: 1px solid var(--btn-primary) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-weight: 600;
+  border-radius: 6px;
+  transform: none !important;
+  opacity: 1;
+}
+.btn-primary:hover:not(:disabled),
+.dp-btn-primary:hover:not(:disabled) { background: var(--btn-primary-hover) !important; border-color: var(--btn-primary-hover) !important; }
+.btn-primary:active:not(:disabled),
+.dp-btn-primary:active:not(:disabled) { background: var(--btn-primary-active) !important; border-color: var(--btn-primary-active) !important; }
+.btn-primary:focus-visible,
+.dp-btn-primary:focus-visible { outline: 2px solid color-mix(in srgb, var(--btn-primary) 45%, transparent); outline-offset: 2px; }
+.btn-primary:disabled { opacity: 0.45; }
+.btn-primary .cd-icon, .dp-btn-primary .cd-icon { color: #fff; }
+.btn-sm.btn-primary { height: 32px; padding: 0 12px; font-size: 12.5px; gap: 6px; }
+.dp-btn-primary { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; }
+
+/* The sidebar "New" button keeps its quiet neutral style. */
+.navrail-new-btn.btn-primary {
+  background: var(--panel-3) !important; border-color: var(--line) !important; color: var(--ink) !important;
+}
+.navrail-new-btn.btn-primary:hover { background: var(--panel-4) !important; border-color: var(--line-bright) !important; }
+.navrail-new-btn.btn-primary .cd-icon { color: var(--ink); }
+
+/* ===================== Secondary buttons: Salesforce "neutral" style =====================
+   Plain buttons (Export CSV, Cancel, Log contact, Resolve…) are a white/panel
+   button with a thin border and blue text. Primary stays solid blue; ghost,
+   dashed and danger buttons keep their own looks. */
+:root { --btn-neutral-bg: var(--panel); --btn-neutral-border: #2E2E2E; --btn-neutral-text: #93C5FD; --btn-neutral-hover: var(--panel-3); }
+[data-theme="light"] { --btn-neutral-bg: #FFFFFF; --btn-neutral-border: #C9C9C9; --btn-neutral-text: #0B5CAB; --btn-neutral-hover: #F3F3F3; }
+
+.btn { border-radius: 4px; }
+.btn-primary, .dp-btn-primary { border-radius: 4px; }
+.btn:not(.btn-primary):not(.btn-ghost):not(.btn-dashed):not(.btn-danger):not(.navrail-new-btn) {
+  background: var(--btn-neutral-bg);
+  border: 1px solid var(--btn-neutral-border);
+  color: var(--btn-neutral-text);
+  font-weight: 600;
+  box-shadow: none;
+  transform: none;
+}
+.btn:not(.btn-primary):not(.btn-ghost):not(.btn-dashed):not(.btn-danger):not(.navrail-new-btn):hover:not(:disabled) {
+  background: var(--btn-neutral-hover);
+  border-color: var(--btn-neutral-border);
+  color: var(--btn-neutral-text);
+}
+.btn:not(.btn-primary):not(.btn-ghost):not(.btn-dashed):not(.navrail-new-btn) .cd-icon { color: currentColor; }
+.btn-danger { background: var(--btn-neutral-bg); border: 1px solid var(--btn-neutral-border); font-weight: 600; transform: none; }
+.btn-danger:hover:not(:disabled) { background: var(--red-soft); border-color: var(--red); transform: none; }
+.btn-sm:not(.btn-ghost):not(.btn-dashed) { height: 32px; padding: 0 12px; font-size: 12.5px; }
+
+/* Board / Table switch: a Salesforce-style button group */
+.view-toggle { border: 1px solid var(--btn-neutral-border); border-radius: 4px; background: var(--btn-neutral-bg); }
+.view-toggle button { background: transparent; color: var(--btn-neutral-text); font-weight: 600; }
+.view-toggle button + button { border-left: 1px solid var(--btn-neutral-border); }
+.view-toggle button:hover:not(.active) { background: var(--btn-neutral-hover); }
+.view-toggle button.active { background: var(--btn-primary); color: #fff; }
+.view-toggle button.active .cd-icon { color: #fff; }

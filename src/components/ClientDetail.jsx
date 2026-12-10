@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import {
-  ChevronRight, ChevronDown, Trash2, Check, Download, X, Calendar,
+  Plus, ChevronRight, ChevronDown, Trash2, Check, Download, X, Calendar,
   LayoutGrid, ClipboardTaskList, FileText, TaskList, LifeBuoy, Attach, History,
   Building, NumberSymbol, ArrowRouting, Flag, BuildingFactory, Person, MessageCircle, ColorIcon, Box,
 } from "../lib/icons";
@@ -502,7 +502,7 @@ export default function ClientDetail({
                         <div className="gtd-progress-bar"><div className="gtd-progress-fill" style={{ width: pct + "%" }} /></div>
                         <div className="gtd-progress-label">{gatheringAnswered} of {items.length} answered ({pct}%)</div>
                       </div>
-                      <button className="btn btn-ghost btn-dashed" style={{ width: "100%", justifyContent: "center" }} onClick={() => addGatheringQuestion(c.id)}>+ Add question</button>
+                      <button className="btn btn-ghost btn-dashed" style={{ width: "100%", justifyContent: "center" }} onClick={() => addGatheringQuestion(c.id)}><Plus size={14} /> Add question</button>
                       <div style={{ marginTop: 12 }}>
                         {items.length === 0 && <div className="no-items">No questions yet.</div>}
                         {items.map((item) => {
@@ -553,7 +553,7 @@ export default function ClientDetail({
             {tab === "specs" && (
               <div className="section">
                 <div className="section-title">Requirements &amp; specs</div>
-                <button className="btn btn-ghost btn-dashed" style={{ width: "100%", justifyContent: "center", marginBottom: 12 }} onClick={() => { addSpec(c.id); }}>+ Add spec</button>
+                <button className="btn btn-ghost btn-dashed" style={{ width: "100%", justifyContent: "center", marginBottom: 12 }} onClick={() => { addSpec(c.id); }}><Plus size={14} /> Add spec</button>
                 {c.specs.length === 0 && <div className="no-items">No specs yet.</div>}
                 {c.specs.map((spec) => {
                   const open = expandedSpec === spec.id;

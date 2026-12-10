@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from "react";
-import { LayoutGrid, Table2, Download, AlertTriangle, ChevronRight, Check, MessageCircle } from "../lib/icons";
+import { Plus, LayoutGrid, Table2, Download, AlertTriangle, ChevronRight, Check, MessageCircle } from "../lib/icons";
 import { STAGES, STAGE_COLORS, PRIORITY_COLORS, STUCK_STAGE_DAYS, STALE_DAYS } from "../lib/constants";
 import { daysSince, isOverdue, toCSV, downloadBlob } from "../lib/helpers";
 import { computeHealthScore } from "../lib/health";
@@ -117,7 +117,7 @@ export default function Dashboard({ allClients, filtered, onSelect, onAddClient,
           <h1 className="page-title">Dashboard</h1>
         </div>
         <div className="page-actions">
-          <button className="btn btn-primary btn-sm" onClick={onAddClient}>+ New client</button>
+          <button className="btn btn-primary btn-sm" onClick={onAddClient}><Plus size={14} /> New client</button>
           <div className="view-toggle">
             <button className={view === "kanban" ? "active" : ""} onClick={() => setView("kanban")}>
               <LayoutGrid size={13} /> Board
