@@ -18,6 +18,7 @@ import TrashPanel from "./components/TrashPanel";
 import AddDepartmentModal from "./components/AddDepartmentModal";
 import ProductWorkspace from "./components/product/ProductWorkspace";
 import LiveSupportPage from "./components/LiveSupportPage";
+import { SUPPORT_STAGES } from "./lib/constants";
 import TopNav from "./components/TopNav";
 import Logo from "./components/Logo";
 import RightRail from "./components/RightRail";
@@ -93,6 +94,9 @@ export default function Workspace({ session, profile, onOpenSettings }) {
       .filter((c) => {
         if (stageFilter === "All") return true;
         if (stageFilter === "Churned") return c.churned;
+        // Live Support clients have already been deployed, so the Deployed
+        // filter includes them too (each still shows its own stage pill).
+        if (stageFilter === "Deployed") return !c.churned && SUPPORT_STAGES.includes(c.stage);
         return !c.churned && c.stage === stageFilter;
       })
       .filter((c) => {
