@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { X } from "../lib/icons";
 import { STAGES } from "../lib/constants";
 
-export default function AddDepartmentModal({ companyName, onSave, onClose }) {
-  const [form, setForm] = useState({ departmentName: "", stage: "Lead" });
+export default function AddDepartmentModal({ companyName, products = [], defaultProductId, onSave, onClose }) {
+  const [form, setForm] = useState({ departmentName: "", stage: "Lead", productId: defaultProductId || products[0]?.id || "" });
   const [error, setError] = useState("");
   const displayName = companyName || "Untitled company";
 
@@ -24,7 +24,7 @@ export default function AddDepartmentModal({ companyName, onSave, onClose }) {
     e.preventDefault();
     const dept = form.departmentName.trim();
     if (!dept) return setError("Give this department or project a name, e.g. \"New Plant\" or \"Powertrain\".");
-    onSave({ companyName, departmentName: dept, stage: form.stage });
+    onSave({ companyName, departmentName: dept, stage: form.stage, productId: form.productId || null });
   }
 
   return (
@@ -47,6 +47,14 @@ export default function AddDepartmentModal({ companyName, onSave, onClose }) {
             <label className="field-label" htmlFor="dept-name">New project / department name</label>
             <input id="dept-name" className="input" autoFocus value={form.departmentName} onChange={(e) => set({ departmentName: e.target.value })} />
           </div>
+          {products.length > 0 && (
+            <div className="cal-form-full">
+              <label className="field-label" htmlFor="dept-product">Product</label>
+              <select id="dept-product" className="input" value={form.productId} onChange={(e) => set({ productId: e.target.value })}>
+                {products.map((p) => <option key={p.id} value={p.id}>{p.name || "Untitled product"}</option>)}
+              </select>
+            </div>
+          )}
           <div className="cal-form-full">
             <label className="field-label" htmlFor="dept-stage">Starting stage</label>
             <select id="dept-stage" className="input" value={form.stage} onChange={(e) => set({ stage: e.target.value })}>

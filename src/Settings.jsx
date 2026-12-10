@@ -4,6 +4,8 @@ import { supabase } from "./supabaseClient";
 import { fetchAllProfiles, setProfileRole, fetchWorkspaceSettings, updateWorkspaceSettings } from "./lib/api";
 import { DEFAULT_GATHERING_QUESTIONS, DEFAULT_GTD_STEPS } from "./lib/constants";
 import { useToast } from "./components/Toast";
+import ProductsSettings from "./components/ProductsSettings";
+import { fetchProducts } from "./lib/productsApi";
 import ThemeToggle from "./components/ThemeToggle";
 import { useTheme } from "./lib/ThemeContext";
 import FontToggle from "./components/FontToggle";
@@ -22,6 +24,8 @@ export default function Settings({ session, profile, onBack }) {
   const [gathering, setGathering] = useState(null);
   const [gtdSteps, setGtdSteps] = useState(null);
   const [templateSaving, setTemplateSaving] = useState(false);
+  // null = loading, [] = products table not set up yet (old shared templates shown)
+  const [products, setProducts] = useState(null);
 
   const isAdmin = profile?.role === "admin";
   const toast = useToast();
@@ -38,6 +42,7 @@ export default function Settings({ session, profile, onBack }) {
           setGathering(DEFAULT_GATHERING_QUESTIONS);
           setGtdSteps(DEFAULT_GTD_STEPS.map((s) => s.label));
         });
+      fetchProducts().then(setProducts).catch(() => setProducts([]));
     }
   }, [isAdmin]);
 
@@ -147,6 +152,11 @@ export default function Settings({ session, profile, onBack }) {
               ))}
             </div>
 
+            {products && products.length > 0 && gathering && gtdSteps && (
+              <ProductsSettings products={products} fallbackGathering={gathering} fallbackGtd={gtdSteps} />
+            )}
+            {products && products.length === 0 && (
+            <>
             <div className="card settings-card">
               <div className="settings-section-title">Default requirement-gathering questions</div>
               {gathering && gathering.map((q, i) => (
@@ -171,6 +181,8 @@ export default function Settings({ session, profile, onBack }) {
                 {templateSaving ? "Saving…" : "Save templates"}
               </button>
             </div>
+            </>
+            )}
           </>
         )}
       </div>

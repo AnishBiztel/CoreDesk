@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import {
   ChevronRight, ChevronDown, Trash2, Check, Download, X, Calendar,
   LayoutGrid, ClipboardTaskList, FileText, TaskList, LifeBuoy, Attach, History,
-  Building, NumberSymbol, ArrowRouting, Flag, BuildingFactory, Person, MessageCircle, ColorIcon,
+  Building, NumberSymbol, ArrowRouting, Flag, BuildingFactory, Person, MessageCircle, ColorIcon, Box,
 } from "../lib/icons";
 import { STAGES, SUPPORT_STAGES, SPEC_STATUSES, PRIORITIES, SPEC_COLORS, STUCK_STAGE_DAYS } from "../lib/constants";
 import { handleEnterSave, isOverdue, daysSince, timeAgo } from "../lib/helpers";
@@ -97,6 +97,7 @@ function EditableTitle({ value, onCommit }) {
 
 export default function ClientDetail({
   client,
+  products = [],
   userEmail,
   userId,
   isAdmin,
@@ -158,6 +159,7 @@ export default function ClientDetail({
   const gatheringAnswered = gatheringItems.filter((q) => q.answer.trim()).length;
   const gtdSteps = c.gtd || [];
   const gtdDone = gtdSteps.filter((s) => s.done).length;
+  const productOf = products.find((p) => p.id === c.productId) || null;
   const isLiveSupport = SUPPORT_STAGES.includes(c.stage) && !c.churned;
 
   // If the client leaves Live Support while that tab is open, fall back to Overview.
@@ -167,7 +169,7 @@ export default function ClientDetail({
 
   const primaryAction = c.churned
     ? { label: "Restore client", onClick: () => updateClient(c.id, { churned: false }) }
-    : { label: "Add project", onClick: () => onAddDepartment?.(c.companyId, c.name) };
+    : { label: "Add project", onClick: () => onAddDepartment?.(c.companyId, c.name, c.productId) };
 
   const overflowItems = c.churned
     ? [
@@ -234,7 +236,16 @@ export default function ClientDetail({
           </div>
         )}
 
-        <div className="rec-highlights">
+        <div className={"rec-highlights" + (products.length ? " has-product" : "")}>
+          {products.length > 0 && (
+            <div>
+              <span>Product</span>
+              <b className="rec-product">
+                <i className="product-dot" style={{ background: productOf?.color || "var(--muted-2)" }} />
+                {productOf?.name || "No product"}
+              </b>
+            </div>
+          )}
           <div><span>Stage</span><b>{c.churned ? "Churned" : c.stage}</b></div>
           <div><span>Priority</span><b>{c.priority || "Medium"}</b></div>
           <div><span>Account ID</span><b>{c.accountCode || "—"}</b></div>
@@ -310,6 +321,19 @@ export default function ClientDetail({
                 <div className="dp-section rec-details">
                   <div className="rec-section-title">Details</div>
                   <div className="rec-details-grid">
+            {products.length > 0 && (
+              <PropertyRow
+                label="Product"
+                icon={<Box size={16} />}
+                type="select"
+                value={productOf?.name || "No product"}
+                options={productOf ? products.map((p) => p.name || "Untitled product") : ["No product", ...products.map((p) => p.name || "Untitled product")]}
+                onChange={(name) => {
+                  const p = products.find((x) => (x.name || "Untitled product") === name);
+                  if (p && p.id !== c.productId) updateClient(c.id, { productId: p.id });
+                }}
+              />
+            )}
             <PropertyRow
               label="Department"
               icon={<Building size={16} />}

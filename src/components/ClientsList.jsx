@@ -7,7 +7,7 @@ function stageDuration(c) {
   return daysSince(c.stageEnteredAt);
 }
 
-export default function ClientsList({ filtered, onSelect, onAddClient, query, setQuery, stageFilter, setStageFilter }) {
+export default function ClientsList({ filtered, products = [], onSelect, onAddClient, query, setQuery, stageFilter, setStageFilter }) {
   const [sortKey, setSortKey] = useState("updatedAt");
   const [sortDir, setSortDir] = useState("desc");
 
@@ -55,9 +55,14 @@ export default function ClientsList({ filtered, onSelect, onAddClient, query, se
     }
   }
 
+  const productsById = Object.fromEntries(products.map((p) => [p.id, p]));
+
   function exportCSV() {
     const csv = toCSV(filtered, [
       { label: "Name", value: (c) => c.name },
+      { label: "Department", value: (c) => c.departmentName },
+      { label: "Product", value: (c) => productsById[c.productId]?.name || "" },
+      { label: "Account ID", value: (c) => c.accountCode },
       { label: "Contact", value: (c) => c.contact },
       { label: "Industry", value: (c) => c.industry },
       { label: "Stage", value: (c) => (c.churned ? "Churned" : c.stage) },
@@ -107,6 +112,7 @@ export default function ClientsList({ filtered, onSelect, onAddClient, query, se
             <tr>
               <th onClick={() => toggleSort("name")}>Client</th>
               <th>Department</th>
+              {products.length > 0 && <th>Product</th>}
               <th onClick={() => toggleSort("stage")}>Stage</th>
               <th onClick={() => toggleSort("priority")}>Priority</th>
               <th onClick={() => toggleSort("daysInStage")}>Days in stage</th>
@@ -121,6 +127,16 @@ export default function ClientsList({ filtered, onSelect, onAddClient, query, se
                 <tr key={c.id} onClick={() => onSelect(c.id)}>
                   <td style={{ fontWeight: 600 }}>{c.name || "Untitled client"}</td>
                   <td style={{ color: "var(--muted)" }}>{c.departmentName || "—"}</td>
+                  {products.length > 0 && (
+                    <td>
+                      {productsById[c.productId] ? (
+                        <span className="product-tag">
+                          <i className="product-dot" style={{ background: productsById[c.productId].color || "var(--muted-2)" }} />
+                          {productsById[c.productId].name || "Untitled product"}
+                        </span>
+                      ) : <span style={{ color: "var(--muted-2)" }}>—</span>}
+                    </td>
+                  )}
                   <td>
                     <span className="stage-pill" data-stage={c.churned ? "Churned" : c.stage}>
                       {c.churned ? "Churned" : c.stage}
@@ -145,7 +161,7 @@ export default function ClientsList({ filtered, onSelect, onAddClient, query, se
             })}
             {sortedRows().length === 0 && (
               <tr>
-                <td colSpan={7} className="no-items">No clients match.</td>
+                <td colSpan={products.length > 0 ? 8 : 7} className="no-items">No clients match.</td>
               </tr>
             )}
           </tbody>

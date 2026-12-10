@@ -5,6 +5,7 @@ import {
   logActivity, emptyClient, emptySpec, ensureShape, fetchWorkspaceSettings,
 } from "./lib/api";
 import { fetchCompanies, insertCompany, renameCompany as renameCompanyRow } from "./lib/companyApi";
+import { fetchProducts, templatesForProduct } from "./lib/productsApi";
 import { initials, uid } from "./lib/helpers";
 import { refreshWhenIdle } from "./lib/editGuard";
 import { useToast } from "./components/Toast";
@@ -27,6 +28,15 @@ import ClientDrawer from "./components/ClientDrawer";
 export default function Workspace({ session, profile, onOpenSettings }) {
   const [clients, setClients] = useState(null);
   const [companies, setCompanies] = useState([]);
+  const [products, setProducts] = useState([]);
+  // "all" or a product id — filters Dashboard, Clients, Pipeline and Live Support.
+  const [productFilter, setProductFilterState] = useState(() => {
+    try { return localStorage.getItem("cd.productFilter") || "all"; } catch { return "all"; }
+  });
+  function setProductFilter(v) {
+    setProductFilterState(v);
+    try { localStorage.setItem("cd.productFilter", v); } catch { /* ignore */ }
+  }
   const [addDeptFor, setAddDeptFor] = useState(null); // { companyId, companyName } | null
   const [selectedId, setSelectedId] = useState(null);
   const [forceTabFor, setForceTabFor] = useState(null); // { clientId, tab } | null
@@ -52,6 +62,10 @@ export default function Workspace({ session, profile, onOpenSettings }) {
     }
   }
 
+  function loadProducts() {
+    fetchProducts().then(setProducts).catch(() => setProducts([])); // table may not exist yet — products just stay off
+  }
+
   function loadCompanies() {
     fetchCompanies().then(setCompanies).catch(() => {}); // table may not exist yet — grouping just stays off
   }
@@ -59,6 +73,7 @@ export default function Workspace({ session, profile, onOpenSettings }) {
   useEffect(() => {
     loadClients();
     loadCompanies();
+    loadProducts();
     fetchWorkspaceSettings()
       .then((ws) =>
         setTemplates({
@@ -72,6 +87,7 @@ export default function Workspace({ session, profile, onOpenSettings }) {
       .channel("clients-changes")
       .on("postgres_changes", { event: "*", schema: "public", table: "clients" }, () => refreshWhenIdle(loadClients))
       .on("postgres_changes", { event: "*", schema: "public", table: "companies" }, () => refreshWhenIdle(loadCompanies))
+      .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => refreshWhenIdle(loadProducts))
       .subscribe();
     return () => supabase.removeChannel(channel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,9 +104,19 @@ export default function Workspace({ session, profile, onOpenSettings }) {
     [companies]
   );
 
+  // A saved filter for a product that no longer exists falls back to "all".
+  const activeProductFilter = productFilter !== "all" && products.some((p) => p.id === productFilter) ? productFilter : "all";
+
+  // Clients of the selected product (or every client) — the base for every page.
+  const productClients = useMemo(() => {
+    if (!clients) return clients;
+    if (activeProductFilter === "all") return clients;
+    return clients.filter((c) => c.productId === activeProductFilter);
+  }, [clients, activeProductFilter]);
+
   const filtered = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
-    return (clients || [])
+    return (productClients || [])
       .filter((c) => {
         if (stageFilter === "All") return true;
         if (stageFilter === "Churned") return c.churned;
@@ -109,7 +135,7 @@ export default function Workspace({ session, profile, onOpenSettings }) {
         return inClient || inSpecs || inGathering || inGtd;
       })
       .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
-  }, [clients, stageFilter, deferredQuery, companiesById]);
+  }, [productClients, stageFilter, deferredQuery, companiesById]);
 
   if (clients === null) {
     return (
@@ -175,9 +201,21 @@ export default function Workspace({ session, profile, onOpenSettings }) {
     }
   }
 
+  // New clients go to the product being viewed, else the first product.
+  function defaultProductId() {
+    if (activeProductFilter !== "all") return activeProductFilter;
+    return products[0]?.id || null;
+  }
+
+  function templatesFor(productId) {
+    const p = products.find((x) => x.id === productId);
+    return templatesForProduct(p, templates || {});
+  }
+
   async function addClient() {
     const companyId = uid();
-    const c = emptyClient(templates || {}, companyId, "");
+    const productId = defaultProductId();
+    const c = emptyClient(templatesFor(productId), companyId, "", productId);
     setClients((cs) => [c, ...cs]);
     selectClient(c.id);
     setSaveState("saving");
@@ -194,11 +232,11 @@ export default function Workspace({ session, profile, onOpenSettings }) {
 
   // Opens the "new department" modal for an existing company — used when a client
   // already has a second project/department (e.g. a new plant at an existing account).
-  function openAddDepartment(companyId, companyName) {
-    setAddDeptFor({ companyId, companyName: companyName || "" });
+  function openAddDepartment(companyId, companyName, productId) {
+    setAddDeptFor({ companyId, companyName: companyName || "", productId: productId || null });
   }
 
-  async function submitAddDepartment({ companyName, departmentName, stage }) {
+  async function submitAddDepartment({ companyName, departmentName, stage, productId }) {
     const { companyId } = addDeptFor;
     setAddDeptFor(null);
     setSaveState("saving");
@@ -207,7 +245,8 @@ export default function Workspace({ session, profile, onOpenSettings }) {
         await renameCompanyRow(companyId, companyName);
         setCompanies((cos) => cos.map((co) => (co.id === companyId ? { ...co, name: companyName } : co)));
       }
-      const c = emptyClient(templates || {}, companyId, departmentName);
+      const pid = productId || defaultProductId();
+      const c = emptyClient(templatesFor(pid), companyId, departmentName, pid);
       c.name = companyName;
       c.stage = stage;
       setClients((cs) => [c, ...cs]);
@@ -426,6 +465,9 @@ export default function Workspace({ session, profile, onOpenSettings }) {
         onOpenTrash={() => { setMainView("trash"); setSelectedId(null); }}
         trashActive={mainView === "trash"}
         onLogout={handleLogout}
+        products={products}
+        productFilter={activeProductFilter}
+        setProductFilter={setProductFilter}
       />
       <div className="app-shell">
         <div className="main">
@@ -433,7 +475,7 @@ export default function Workspace({ session, profile, onOpenSettings }) {
           {mainView === "product" && <ProductWorkspace key={productInitialTab} session={session} initialTab={productInitialTab} />}
           {mainView === "dashboard" && (
             <Dashboard
-              allClients={clients}
+              allClients={productClients}
               filtered={filtered}
               onSelect={selectClient}
               onAddClient={addClient}
@@ -446,7 +488,7 @@ export default function Workspace({ session, profile, onOpenSettings }) {
           )}
           {mainView === "support" && (
             <LiveSupportPage
-              clients={clients}
+              clients={productClients}
               userEmail={userEmail}
               userId={session?.user?.id}
               isAdmin={isAdmin}
@@ -456,6 +498,7 @@ export default function Workspace({ session, profile, onOpenSettings }) {
           {mainView === "clientsList" && (
             <ClientsList
               filtered={filtered}
+              products={products}
               companiesById={companiesById}
               onSelect={selectClient}
               onAddClient={addClient}
@@ -467,13 +510,14 @@ export default function Workspace({ session, profile, onOpenSettings }) {
           )}
         </div>
 
-        {mainView === "dashboard" && <RightRail allClients={clients} />}
+        {mainView === "dashboard" && <RightRail allClients={productClients} />}
       </div>
 
       <ClientDrawer open={!!selected} onClose={() => setSelectedId(null)}>
         {selected && (
           <ClientDetail
             client={selected}
+            products={products}
             userEmail={userEmail}
             userId={session?.user?.id}
             isAdmin={isAdmin}
@@ -501,6 +545,8 @@ export default function Workspace({ session, profile, onOpenSettings }) {
       {addDeptFor && (
         <AddDepartmentModal
           companyName={addDeptFor.companyName}
+          products={products}
+          defaultProductId={addDeptFor.productId || defaultProductId()}
           onSave={submitAddDepartment}
           onClose={() => setAddDeptFor(null)}
         />

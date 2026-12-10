@@ -24,6 +24,7 @@ import ClockAlarmUrl from "../assets/fluent/clock_alarm.svg";
 import ClockUrl from "../assets/fluent/clock.svg";
 
 const P = {
+"box": ["m10 7.96 3.03-1.21-7.5-3-2.59 1.03a2 2 0 0 0-.36.21zm-7.96-2.1Q2 6 2 6.17v7.64c0 .62.37 1.17.94 1.4l5.76 2.3q.4.15.8.21v-8.9zm8.46 11.87q.4-.05.8-.21l5.76-2.3c.57-.23.94-.78.94-1.4V6.18q0-.17-.04-.33L10.5 8.84zM17.42 5l-3.04 1.22-7.5-3 1.82-.73a3.5 3.5 0 0 1 2.6 0l5.76 2.3q.2.09.36.21"],
 "delete": [
 "M8.5 4h3a1.5 1.5 0 0 0-3 0m-1 0a2.5 2.5 0 0 1 5 0h5a.5.5 0 0 1 0 1h-1.05l-1.2 10.34A3 3 0 0 1 12.27 18H7.73a3 3 0 0 1-2.98-2.66L3.55 5H2.5a.5.5 0 0 1 0-1zM9 8a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0zm2.5-.5a.5.5 0 0 0-.5.5v6a.5.5 0 0 0 1 0V8a.5.5 0 0 0-.5-.5"
 ],
@@ -225,6 +226,7 @@ export const ChevronDown = makeIcon("chevron_down", "ChevronDown");
 export const CheckCircle2 = makeIcon("checkmark_circle", "CheckCircle2");
 export const CalendarDays = makeIcon("calendar", "CalendarDays");
 export const Calendar = makeIcon("calendar", "Calendar");
+export const Box = makeIcon("box", "Box");
 export const Attach = makeIcon("attach", "Attach");
 export const ClipboardTaskList = makeIcon("clipboard_task_list_ltr", "ClipboardTaskList");
 export const TaskList = makeIcon("task_list_square_ltr", "TaskList");

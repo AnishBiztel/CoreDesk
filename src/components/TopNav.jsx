@@ -25,6 +25,9 @@ export default function TopNav({
   onOpenTrash,
   trashActive,
   onLogout,
+  products = [],
+  productFilter = "all",
+  setProductFilter,
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -42,6 +45,19 @@ export default function TopNav({
         <button className="btn btn-sm btn-primary navrail-new-btn" onClick={onNewClient}>
           <Plus size={13} /> New
         </button>
+
+        {products.length > 0 && (
+          <label className="product-switcher">
+            <span className="product-switcher-label">Product</span>
+            <span className="product-switcher-control">
+              <i className="product-dot" style={{ background: products.find((p) => p.id === productFilter)?.color || "var(--muted-2)" }} />
+              <select value={productFilter} onChange={(e) => setProductFilter(e.target.value)} aria-label="Product">
+                <option value="all">All products</option>
+                {products.map((p) => <option key={p.id} value={p.id}>{p.name || "Untitled product"}</option>)}
+              </select>
+            </span>
+          </label>
+        )}
 
         <nav className="navrail-items" aria-label="Main">
           {TABS.map((t) => {

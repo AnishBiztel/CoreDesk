@@ -14,7 +14,7 @@ export function freshGtd(steps) {
   return list.map((s) => ({ ...s, done: false, note: "", completedAt: "" }));
 }
 
-export function emptyClient(templates, companyId, departmentName) {
+export function emptyClient(templates, companyId, departmentName, productId) {
   const now = new Date().toISOString();
   return {
     id: uid(),
@@ -39,6 +39,7 @@ export function emptyClient(templates, companyId, departmentName) {
     companyId: companyId || null,
     departmentName: departmentName || "",
     accountCode: "",
+    productId: productId || null,
   };
 }
 
@@ -80,6 +81,7 @@ export function fromDb(row) {
     companyId: row.company_id || null,
     departmentName: row.department_name || "",
     accountCode: row.account_code || "",
+    productId: row.product_id || null,
   };
 }
 
@@ -104,6 +106,9 @@ export function toDb(client) {
     company_id: client.companyId || null,
     department_name: client.departmentName || "",
     account_code: client.accountCode || "",
+    // Only sent once a product is set, so saves keep working before
+    // supabase-products.sql has been run.
+    ...(client.productId ? { product_id: client.productId } : {}),
   };
 }
 
@@ -118,6 +123,7 @@ export function ensureShape(client) {
     companyId: client.companyId || null,
     departmentName: client.departmentName || "",
     accountCode: client.accountCode || "",
+    productId: client.productId || null,
   };
 }
 

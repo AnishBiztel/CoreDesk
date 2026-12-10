@@ -2078,3 +2078,31 @@ html[data-font="system-bold"] th {
 .pipeline-head { display: flex; align-items: baseline; gap: 10px; margin: 26px 0 12px; scroll-margin-top: 16px; }
 .pipeline-title { font-size: 15px; font-weight: 700; color: var(--ink); }
 .pipeline-sub { font-size: 12px; color: var(--muted); }
+
+/* ===================== Products ===================== */
+.product-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; font-style: normal; }
+.product-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink); white-space: nowrap; }
+.rec-product { display: flex !important; align-items: center; gap: 6px; }
+.rec-highlights.has-product { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+.product-switcher { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
+.product-switcher-label { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-2); padding: 0 2px; }
+.product-switcher-control {
+  display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel);
+}
+.product-switcher-control:focus-within { border-color: var(--accent); }
+.product-switcher-control select {
+  flex: 1; min-width: 0; height: 100%; border: none; outline: none; background: transparent;
+  color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.product-switcher-control select option { background: var(--panel); color: var(--ink); }
+
+.product-row { align-items: center; }
+.product-color { width: 32px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); cursor: pointer; flex-shrink: 0; }
+.settings-help { font-size: 12px; color: var(--muted); margin: -4px 0 12px; line-height: 1.45; }
+.template-product-pick { display: flex; flex-direction: column; gap: 6px; }
+
+@media (max-width: 700px) {
+  .rec-highlights.has-product { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
