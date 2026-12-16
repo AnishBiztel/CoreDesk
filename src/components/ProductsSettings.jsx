@@ -128,7 +128,7 @@ export default function ProductsSettings({ products: initial, fallbackGathering,
       </div>
 
       {sel && (
-        <div className="card settings-card">
+        <div className="card settings-card settings-span">
           <div className="settings-section-title">Templates for new projects</div>
           <div className="template-product-pick">
             <label className="field-label" htmlFor="tpl-product">Product</label>
@@ -140,6 +140,8 @@ export default function ProductsSettings({ products: initial, fallbackGathering,
             <div className="settings-help">This product has no templates yet, so the shared defaults are shown. Edit and save to give it its own.</div>
           )}
 
+          <div className="tpl-cols">
+          <div>
           <div className="field-label" style={{ marginTop: 14 }}>Requirement-gathering questions</div>
           {gathering.map((q, i) => (
             <div className="template-row" key={"g" + i}>
@@ -149,7 +151,9 @@ export default function ProductsSettings({ products: initial, fallbackGathering,
           ))}
           <button className="btn btn-ghost btn-dashed" style={{ width: "100%", justifyContent: "center" }} onClick={() => setGathering((g) => [...g, ""])}><Plus size={13} /> Add question</button>
 
-          <div className="field-label" style={{ marginTop: 18 }}>Go-to-deployment steps</div>
+          </div>
+          <div>
+          <div className="field-label" style={{ marginTop: 14 }}>Go-to-deployment steps</div>
           {gtdSteps.map((s, i) => (
             <div className="template-row" key={"s" + i}>
               <input className="input" value={s} aria-label={`Step ${i + 1}`} onChange={(e) => setGtdSteps((arr) => arr.map((x, xi) => (xi === i ? e.target.value : x)))} />
@@ -157,6 +161,9 @@ export default function ProductsSettings({ products: initial, fallbackGathering,
             </div>
           ))}
           <button className="btn btn-ghost btn-dashed" style={{ width: "100%", justifyContent: "center" }} onClick={() => setGtdSteps((arr) => [...arr, ""])}><Plus size={13} /> Add step</button>
+
+          </div>
+          </div>
 
           <button className="btn btn-primary" style={{ marginTop: 14 }} onClick={saveTemplates} disabled={saving}>
             {saving ? "Saving…" : `Save ${sel.name || "product"} templates`}

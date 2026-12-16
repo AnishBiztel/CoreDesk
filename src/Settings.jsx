@@ -11,7 +11,7 @@ import { useTheme } from "./lib/ThemeContext";
 import FontToggle from "./components/FontToggle";
 import { useFont } from "./lib/FontContext";
 
-export default function Settings({ session, profile, onBack }) {
+export default function Settings({ session, profile, onBack, embedded = false }) {
   const { theme } = useTheme();
   const { font } = useFont();
   const [newPassword, setNewPassword] = useState("");
@@ -90,16 +90,27 @@ export default function Settings({ session, profile, onBack }) {
     }
   }
 
-  return (
-    <div className="main">
-      <div className="main-inner" style={{ maxWidth: 560 }}>
-        <button className="btn btn-ghost btn-sm" onClick={onBack} style={{ marginBottom: 20 }}>
-          <ArrowLeft size={14} /> Back to tracker
-        </button>
-        <h1 className="page-title">Settings</h1>
-        <div className="page-sub" style={{ marginBottom: 22 }}>
-          Signed in as {session?.user?.email} {profile?.role && <span className="badge badge-accent" style={{ marginLeft: 8 }}>{profile.role}</span>}
+  const page = (
+      <div className="main-inner settings-page">
+        {embedded ? (
+          <nav className="breadcrumb" aria-label="Breadcrumb">
+            <span>Home</span> <span className="breadcrumb-sep">/</span> <span className="breadcrumb-current">Settings</span>
+          </nav>
+        ) : (
+          <button className="btn btn-ghost btn-sm" onClick={onBack} style={{ marginBottom: 20 }}>
+            <ArrowLeft size={14} /> Back to tracker
+          </button>
+        )}
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Settings</h1>
+            <div className="page-sub">
+              Signed in as {session?.user?.email} {profile?.role && <span className="badge badge-accent" style={{ marginLeft: 8 }}>{profile.role}</span>}
+            </div>
+          </div>
         </div>
+
+        <div className="settings-grid">
 
         <div className="card settings-card">
           <div className="settings-section-title">Appearance</div>
@@ -185,7 +196,9 @@ export default function Settings({ session, profile, onBack }) {
             )}
           </>
         )}
+        </div>
       </div>
-    </div>
   );
+
+  return embedded ? page : <div className="main">{page}</div>;
 }

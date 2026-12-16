@@ -19,13 +19,14 @@ import TrashPanel from "./components/TrashPanel";
 import AddDepartmentModal from "./components/AddDepartmentModal";
 import ProductWorkspace from "./components/product/ProductWorkspace";
 import LiveSupportPage from "./components/LiveSupportPage";
+import Settings from "./Settings";
 import { SUPPORT_STAGES } from "./lib/constants";
 import TopNav from "./components/TopNav";
 import Logo from "./components/Logo";
 import RightRail from "./components/RightRail";
 import ClientDrawer from "./components/ClientDrawer";
 
-export default function Workspace({ session, profile, onOpenSettings }) {
+export default function Workspace({ session, profile }) {
   const [clients, setClients] = useState(null);
   const [companies, setCompanies] = useState([]);
   const [products, setProducts] = useState([]);
@@ -456,7 +457,7 @@ export default function Workspace({ session, profile, onOpenSettings }) {
         activeTab={topNavTab}
         onNavigate={handleTopNavigate}
         userEmail={userEmail}
-        onOpenSettings={onOpenSettings}
+        onOpenSettings={() => { setMainView("settings"); setSelectedId(null); }}
         onNewClient={addClient}
         syncState={saveState}
         onExport={exportData}
@@ -472,6 +473,9 @@ export default function Workspace({ session, profile, onOpenSettings }) {
       <div className="app-shell">
         <div className="main">
           {mainView === "trash" && <TrashPanel isAdmin={isAdmin} onChanged={loadClients} />}
+          {mainView === "settings" && (
+            <Settings session={session} profile={profile} embedded onBack={() => setMainView("dashboard")} />
+          )}
           {mainView === "product" && <ProductWorkspace key={productInitialTab} session={session} initialTab={productInitialTab} />}
           {mainView === "dashboard" && (
             <Dashboard

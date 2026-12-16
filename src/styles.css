@@ -2176,3 +2176,19 @@ html[data-font="system-bold"] th {
 .view-toggle button:hover:not(.active) { background: var(--btn-neutral-hover); }
 .view-toggle button.active { background: var(--btn-primary); color: #fff; }
 .view-toggle button.active .cd-icon { color: #fff; }
+
+/* ===================== Settings as a full page ===================== */
+.settings-page { max-width: 1440px; }
+.settings-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px; align-items: start; margin-top: 6px;
+}
+.settings-grid > .settings-card { margin-bottom: 0; }
+.settings-grid > .settings-span { grid-column: 1 / -1; }
+.tpl-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+/* colour swatch stays a small square instead of stretching across the row */
+.template-row .product-color { flex: 0 0 34px; width: 34px; height: 34px; }
+@media (max-width: 900px) {
+  .settings-grid, .tpl-cols { grid-template-columns: minmax(0, 1fr); }
+}
+.template-product-pick .input { max-width: 360px; }
