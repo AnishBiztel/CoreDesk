@@ -2192,3 +2192,12 @@ html[data-font="system-bold"] th {
   .settings-grid, .tpl-cols { grid-template-columns: minmax(0, 1fr); }
 }
 .template-product-pick .input { max-width: 360px; }
+
+/* Role / accent badge: flat solid pill like the stage and status pills */
+.badge.badge-accent,
+[data-theme="light"] .badge.badge-accent {
+  background: var(--btn-primary); color: #fff; border: none;
+  font-family: var(--font); font-size: 11px; font-weight: 600;
+  height: 20px; padding: 0 8px; border-radius: 4px;
+  display: inline-flex; align-items: center; text-transform: capitalize; letter-spacing: 0;
+}
