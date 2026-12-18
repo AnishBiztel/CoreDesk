@@ -57,14 +57,16 @@ server-side too.)
 ## 5. Deploy it for real
 
 Push this folder to a GitHub repo (see GIT_UPLOAD.md), then import it in
-**Vercel** or **Netlify**. When setting it up, add two environment variables
-in their dashboard:
+**Vercel**. When setting it up, add these environment variables in the
+Vercel dashboard:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
+- `GEMINI_API_KEY` (server-side only, used by `api/agent.py`)
 
-(same values as your `.env`). The platform builds and deploys automatically
-from there, and rebuilds every time you push.
+(Supabase values are the same as your `.env`). Vercel builds the app, runs the
+Python Assistant function from `api/`, and redeploys on every push. The live
+address is https://coredesk-biztel.vercel.app.
 
 ## 6. Locking sign-in to your team (invite-only)
 

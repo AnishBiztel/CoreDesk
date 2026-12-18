@@ -19,30 +19,29 @@ The easiest way — no software to install, all in your browser.
    files and subfolders inside it (`src/`, `package.json`, etc.) — NOT the
    zip file itself.
 3. Drag that folder's **contents** (select everything inside it, not the
-   outer folder) into the GitHub upload box. Same drag-and-drop motion as
-   Netlify.
+   outer folder) into the GitHub upload box.
 4. Scroll down, add a short commit message like "Initial commit", and click
    **Commit changes**.
 
 That's it — your code is now on GitHub.
 
-## 3. Connect it to Vercel or Netlify for auto-deploy
+## 3. Connect it to Vercel for auto-deploy
 
-1. Go to **vercel.com** (or netlify.com) and sign in — you can sign in
-   directly with your GitHub account, which makes this step faster.
-2. Click **Add New Project** (Vercel) or **Import from Git** (Netlify).
+1. Go to **vercel.com** and sign in — you can sign in directly with your
+   GitHub account, which makes this step faster.
+2. Click **Add New Project**.
 3. Pick the `client-tracker` repository you just created.
 4. Before deploying, add these two environment variables (same values as
    your local `.env` file):
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
+   - `GEMINI_API_KEY` (for the Assistant)
 5. Click Deploy.
 
 From now on, whenever you want to update the live site: repeat step 2 above
 (drag new files into the GitHub upload page, or use "Add file → Upload
-files" on an existing repo to replace things), and Vercel/Netlify will
-automatically rebuild and redeploy within a minute or two. No more manual
-zip-and-drag to Netlify's Deploys tab.
+files" on an existing repo to replace things), and Vercel will
+automatically rebuild and redeploy within a minute or two.
 
 ## A note on skill-building (optional, for later)
 
