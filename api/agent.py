@@ -23,7 +23,7 @@ import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
 
 SUPABASE_URL = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").rstrip("/")
@@ -268,7 +268,150 @@ ACTION_TOOLS = [
     },
 ]
 
+DASHBOARD_TOOL = {
+    "name": "create_dashboard",
+    "description": "Show the user an analytics dashboard of client activity and updates (stage moves, deployment steps, issues, live support, files, comments, who did what, quiet clients). The numbers are computed from CoreDesk data — you get a summary back; then write 3-5 short takeaways in your reply. Leave clients empty for all clients.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "description": "Short title, e.g. 'Client activity — last 30 days'"},
+            "clients": {"type": "array", "items": {"type": "string"}, "description": "Client or department names to include; empty for all"},
+            "product": {"type": "string", "description": "Only clients of this product"},
+            "stage": {"type": "string", "description": "Only clients in this stage"},
+            "days": {"type": "integer", "description": "Look-back period in days (default 30, max 365)"},
+        },
+    },
+}
+
 ACTION_NAMES = {t["name"] for t in ACTION_TOOLS}
+
+ACTIVITY_GROUPS = {
+    "stage_change": "Stage changes", "churn_toggle": "Stage changes",
+    "gtd_step": "Deployment steps",
+    "issue_added": "Issues", "issue_toggled": "Issues",
+    "spec_added": "Specs", "spec_deleted": "Specs", "spec_status_change": "Specs",
+    "support_action_added": "Live support", "support_action_updated": "Live support", "support_action_deleted": "Live support",
+    "file_uploaded": "Files", "file_deleted": "Files",
+    "contact_logged": "Client contact", "next_action_completed": "Next actions",
+    "created": "New clients", "deleted": "Removed",
+    "assistant_update": "Edits",
+}
+
+
+def _ts(s):
+    try:
+        dt = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def build_dashboard(data, args):
+    days = max(1, min(int(args.get("days") or 30), 365))
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(days=days)
+    prev_since = since - timedelta(days=days)
+
+    def label(c):
+        return (c.get("name") or "Untitled") + (f" · {c['department_name']}" if c.get("department_name") else "")
+
+    clients = [c for c in data.clients()]
+    if args.get("product"):
+        p = args["product"].lower()
+        clients = [c for c in clients if p in (data.product_name(c.get("product_id")) or "").lower()]
+    if args.get("stage"):
+        st = args["stage"].lower()
+        clients = [c for c in clients if ("churned" if c.get("churned") else (c.get("stage") or "").lower()) == st]
+    wanted = [w.lower().strip() for w in (args.get("clients") or []) if str(w).strip()]
+    if wanted:
+        clients = [c for c in clients if any(w in label(c).lower() for w in wanted)]
+    ids = {c["id"]: label(c) for c in clients}
+    if not ids:
+        return {"error": "No clients match that filter. Use list_clients to see names."}
+
+    iso = prev_since.strftime("%Y-%m-%dT%H:%M:%SZ")
+    acts = data.s.select("client_activity", f"select=client_id,user_email,action,detail,created_at&created_at=gte.{iso}&order=created_at.desc&limit=5000")
+    comments = data.s.select("comments", f"select=client_id,user_email,body,created_at&created_at=gte.{iso}&order=created_at.desc&limit=2000")
+    support = data.s.select("live_support_actions", "select=client_id,title,status,created_at,resolved_at&limit=5000")
+
+    events = []
+    for a in acts:
+        events.append({"client_id": a.get("client_id"), "who": a.get("user_email") or "", "kind": ACTIVITY_GROUPS.get(a.get("action"), "Edits"),
+                       "detail": a.get("detail") or (a.get("action") or "").replace("_", " "), "at": _ts(a.get("created_at"))})
+    for c in comments:
+        events.append({"client_id": c.get("client_id"), "who": c.get("user_email") or "", "kind": "Comments",
+                       "detail": "commented: " + (c.get("body") or "")[:80], "at": _ts(c.get("created_at"))})
+    events = [e for e in events if e["client_id"] in ids and e["at"]]
+    cur = [e for e in events if e["at"] >= since]
+    prev_count = len([e for e in events if e["at"] < since])
+
+    # Timeline: daily buckets up to 60 days, weekly beyond that.
+    step = 1 if days <= 60 else 7
+    buckets = []
+    start = since.date()
+    while start <= now.date():
+        buckets.append({"start": start.isoformat(), "count": 0})
+        start += timedelta(days=step)
+    for e in cur:
+        i = min((e["at"].date() - since.date()).days // step, len(buckets) - 1)
+        if i >= 0:
+            buckets[i]["count"] += 1
+
+    def tally(key):
+        out = {}
+        for e in cur:
+            out[key(e)] = out.get(key(e), 0) + 1
+        return [{"label": k, "count": v} for k, v in sorted(out.items(), key=lambda kv: -kv[1]) if k]
+
+    last_update = {}
+    for e in events:
+        cid = e["client_id"]
+        if cid not in last_update or e["at"] > last_update[cid]:
+            last_update[cid] = e["at"]
+    active_ids = {e["client_id"] for e in cur}
+    quiet = []
+    for c in clients:
+        if c.get("churned") or c["id"] in active_ids:
+            continue
+        lu = last_update.get(c["id"])
+        quiet.append({"client": ids[c["id"]], "stage": c.get("stage"),
+                      "last_update": lu.date().isoformat() if lu else None,
+                      "days_since_contact": _days_since(c.get("last_contact"))})
+    quiet.sort(key=lambda q: q["last_update"] or "")
+
+    today = date.today().isoformat()
+    open_issues = sum(len([i for i in (c.get("issues") or []) if not i.get("resolved")]) for c in clients)
+    overdue = [{"client": ids[c["id"]], "next_action": c.get("next_action") or "", "due": c.get("next_action_date")}
+               for c in clients if not c.get("churned") and c.get("next_action_date") and c["next_action_date"] < today]
+    sup = [s for s in support if s.get("client_id") in ids]
+    sup_open = len([s for s in sup if (s.get("status") or "Open") != "Resolved"])
+    sup_resolved = len([s for s in sup if s.get("status") == "Resolved" and (_ts(s.get("resolved_at")) or since) >= since])
+    stages = {}
+    for c in clients:
+        st = "Churned" if c.get("churned") else (c.get("stage") or "Lead")
+        stages[st] = stages.get(st, 0) + 1
+
+    return {
+        "title": args.get("title") or f"Client activity — last {days} days",
+        "days": days, "from": since.date().isoformat(), "to": now.date().isoformat(), "bucket_days": step,
+        "client_count": len(clients),
+        "kpis": {
+            "updates": len(cur), "updates_prev": prev_count,
+            "active_clients": len(active_ids), "quiet_clients": len(quiet),
+            "stage_changes": len([e for e in cur if e["kind"] == "Stage changes"]),
+            "open_issues": open_issues, "support_open": sup_open, "support_resolved": sup_resolved,
+            "overdue_actions": len(overdue),
+        },
+        "timeline": buckets,
+        "by_client": tally(lambda e: ids[e["client_id"]])[:12],
+        "by_type": tally(lambda e: e["kind"]),
+        "by_person": tally(lambda e: e["who"].split("@")[0])[:8],
+        "stages": [{"label": k, "count": v} for k, v in sorted(stages.items(), key=lambda kv: -kv[1])],
+        "quiet": quiet[:15],
+        "overdue": overdue[:15],
+        "recent": [{"at": e["at"].isoformat(), "client": ids[e["client_id"]], "who": e["who"].split("@")[0], "kind": e["kind"], "detail": e["detail"]}
+                   for e in sorted(cur, key=lambda e: e["at"], reverse=True)[:25]],
+    }
 
 
 def run_read_tool(data, name, args):
@@ -347,6 +490,7 @@ How to work:
 - To act, use the action tools (draft_email, update_client, update_gathering, add_issue, write_document). They are only PROPOSALS shown to the user as cards with Approve buttons — never say something was sent, saved or changed; say it's ready for review.
 - One email per recipient. Sign emails as the user (name from their email, e.g. "Anish") with "BIZTEL AI". Keep emails clear, warm and specific to the client's real situation.
 - PRDs: use write_document with sections — Overview, Problem statement, Goals & success metrics, Users & stakeholders, Current process, Requirements (functional / non-functional), Scope (in / out), Solution approach, Hardware & integration, Acceptance criteria, Risks & mitigations, Milestones & timeline, Open questions. Fill from CoreDesk data and mark unknowns as [TBD — ask client].
+- Dashboards / analytics / "what's been happening" / activity or update reports: call create_dashboard (pick clients, product, stage and days from the request). It renders charts for the user; don't repeat the numbers as a table — reply with 3-5 short takeaways (who's active, who's gone quiet, risks, suggested follow-ups).
 - If something important is missing, say what and suggest the question to ask.
 - Replies in chat: short, plain, skimmable. Today is {date.today().isoformat()}."""
 
@@ -419,7 +563,7 @@ def run_agent(supa, user_email, history, started=None):
     deadline = (started or time.monotonic()) + TIME_BUDGET
     data = Data(supa)
     system = system_prompt(user_email, data)
-    tools = READ_TOOLS + ACTION_TOOLS
+    tools = READ_TOOLS + ACTION_TOOLS + [DASHBOARD_TOOL]
     messages = to_provider_history(history)
     proposals, steps, final_text = [], [], ""
     timed_out = False
@@ -452,6 +596,18 @@ def run_agent(supa, user_email, history, started=None):
                 proposals.append({"type": name, "args": args})
                 steps.append({"tool": name, "label": _step_label(name, args, data)})
                 result = {"status": "ready_for_user_review", "note": "Shown to the user as a card to approve. Not executed yet."}
+            elif name == "create_dashboard":
+                try:
+                    dash = build_dashboard(data, args)
+                except Exception as e:
+                    dash = {"error": str(e)}
+                if "error" not in dash:
+                    proposals.append({"type": "dashboard", "args": {"title": dash["title"]}, "data": dash})
+                    result = {"status": "shown_to_user", **{k: dash[k] for k in ("days", "client_count", "kpis", "by_client", "by_type", "by_person", "stages", "quiet", "overdue")},
+                              "recent": dash["recent"][:10]}
+                else:
+                    result = dash
+                steps.append({"tool": name, "label": _step_label(name, args, data)})
             else:
                 try:
                     result = run_read_tool(data, name, args)
@@ -499,6 +655,8 @@ def _step_label(name, args, data):
         return f"Read {args.get('name') or 'client'} details"
     if name == "list_vendors":
         return "Checked Hardware / BOM vendors" + (f" for '{args['search']}'" if args.get("search") else "")
+    if name == "create_dashboard":
+        return f"Built a dashboard ({args.get('days') or 30} days)"
     return {
         "draft_email": "Drafted an email",
         "update_client": "Prepared a client update",

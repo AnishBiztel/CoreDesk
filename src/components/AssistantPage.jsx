@@ -6,8 +6,10 @@ import {
   Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon,
 } from "../lib/icons";
 import { useToast } from "./Toast";
+import AssistantDashboard from "./AssistantDashboard";
 
 const SUGGESTIONS = [
+  "Build a dashboard of client activity and updates for the last 30 days.",
   "Which clients haven't been contacted in 30 days? Draft check-in emails for each.",
   "Summarise where we are with Stellantis and suggest next steps.",
   "Write a PRD for Ather based on everything in CoreDesk.",
@@ -38,6 +40,7 @@ function firstName(email) {
 function historyText(m) {
   if (m.role !== "assistant" || !m.proposals?.length) return m.text || "";
   const notes = m.proposals.map((p) => {
+    if (p.type === "dashboard") return `dashboard "${p.args.title}" — shown`;
     const what = p.type === "draft_email" ? `email to ${p.args.recipient_name} ("${p.args.subject}")`
       : p.type === "write_document" ? `${p.args.kind || "document"} "${p.args.title}"`
       : p.type.replace("_", " ") + (p.client_name ? ` for ${p.client_name}` : "");
@@ -196,7 +199,15 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
                   </div>
                 )}
                 {m.text && <div className="as-md" dangerouslySetInnerHTML={{ __html: markdownToHtml(m.text) }} />}
-                {m.proposals?.map((p) => (
+                {m.proposals?.map((p) => p.type === "dashboard" ? (
+                  <AssistantDashboard
+                    key={p.id}
+                    p={p}
+                    clients={clients}
+                    onOpenClient={onOpenClient}
+                    onDismiss={() => setProposal(m.id, p.id, { state: "dismissed" })}
+                  />
+                ) : (
                   <ProposalCard
                     key={p.id}
                     p={p}
