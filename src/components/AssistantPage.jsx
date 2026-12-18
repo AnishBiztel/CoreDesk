@@ -58,6 +58,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
   });
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState({ status: "", steps: [], since: 0 });
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const clientsById = useMemo(() => Object.fromEntries((clients || []).map((c) => [c.id, c])), [clients]);
@@ -78,13 +79,16 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
     setMessages(next);
     setInput("");
     setBusy(true);
+    setProgress({ status: "", steps: [], since: Date.now() });
     try {
       const history = next.filter((m) => !m.error).map((m) => ({ role: m.role, text: historyText(m) }));
-      const res = await askAgent(history);
+      const res = await askAgent(history, (ev) => setProgress((p) => (
+        ev.type === "step" ? { ...p, steps: [...p.steps, ev.label] } : { ...p, status: ev.label || p.status }
+      )));
       setMessages((ms) => [...ms, {
         id: uid(), role: "assistant", text: res.reply || "", steps: res.steps || [],
         proposals: (res.proposals || []).map((p) => ({ ...p, id: uid(), state: "pending" })),
-        sources: res.sources || [], lookedAt: res.looked_at || 0, mode: res.mode,
+        sources: res.sources || [], lookedAt: res.looked_at || 0, mode: res.mode, ms: res.timing?.total_ms,
       }]);
     } catch (e) {
       setMessages((ms) => [...ms, { id: uid(), role: "assistant", error: true, code: e.code, text: e.message }]);
@@ -209,6 +213,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
                   </div>
                 )}
                 {m.text && <CitedAnswer text={m.text} sources={m.sources} lookedAt={m.lookedAt} clientsById={clientsById} onOpenClient={onOpenClient} />}
+                {m.ms > 0 && <div className="as-time">Answered in {(m.ms / 1000).toFixed(1)}s</div>}
                 {m.proposals?.map((p) => p.type === "dashboard" ? (
                   <AssistantDashboard
                     key={p.id}
@@ -237,7 +242,14 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
 
         {busy && (
           <div className="as-msg as-bot">
-            <div className="as-thinking"><span /><span /><span /> Working on it…</div>
+            <div className="as-answer">
+              {progress.steps.length > 0 && (
+                <div className="as-steps">
+                  {progress.steps.map((s, i) => <span key={i} className="as-step"><Check size={12} /> {s}</span>)}
+                </div>
+              )}
+              <div className="as-thinking"><span /><span /><span /> {progress.status || "Working on it…"} <Elapsed since={progress.since} /></div>
+            </div>
           </div>
         )}
       </div>
@@ -257,6 +269,17 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       </form>
     </div>
   );
+}
+
+// Seconds since the question was sent, ticking while the agent works.
+function Elapsed({ since }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.floor((now - since) / 1000));
+  return s >= 2 ? <span className="as-elapsed">{s}s</span> : null;
 }
 
 /* ---------------------------------------------------------------- citations */

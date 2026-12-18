@@ -2,18 +2,26 @@ import { supabase } from "../supabaseClient";
 
 // Talks to the Python agent at /api/agent (a Vercel function).
 // The user's Supabase session token goes along so the agent reads data as them.
-export async function askAgent(messages) {
+// onProgress(event) gets live updates while the agent works ({type: "status"|"step", label}).
+export async function askAgent(messages, onProgress) {
   const { data } = await supabase.auth.getSession();
   const token = data?.session?.access_token;
   let res;
   try {
     res = await fetch("/api/agent", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token || ""}` },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/x-ndjson, application/json",
+        Authorization: `Bearer ${token || ""}`,
+      },
       body: JSON.stringify({ messages }),
     });
   } catch {
     throw Object.assign(new Error("Can't reach the assistant. Check your internet connection."), { code: "network" });
+  }
+  if (res.ok && (res.headers.get("Content-Type") || "").includes("application/x-ndjson") && res.body) {
+    return readStream(res.body, onProgress);
   }
   let body = null;
   try { body = await res.json(); } catch { /* non-JSON (e.g. local dev without the API) */ }
@@ -25,6 +33,35 @@ export async function askAgent(messages) {
     throw err;
   }
   return body; // { reply, proposals, steps }
+}
+
+// Newline-delimited JSON: progress events, then one "final" (or "error") line.
+async function readStream(stream, onProgress) {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let final = null;
+  const handle = (line) => {
+    if (!line.trim()) return;
+    let ev;
+    try { ev = JSON.parse(line); } catch { return; }
+    if (ev.type === "final") final = ev;
+    else if (ev.type === "error") throw Object.assign(new Error(ev.message || "The assistant couldn't answer. Try again."), { code: ev.error || "error" });
+    else onProgress?.(ev);
+  };
+  for (;;) {
+    let chunk;
+    try { chunk = await reader.read(); } catch {
+      throw Object.assign(new Error("The connection dropped while the assistant was working. Try again."), { code: "network" });
+    }
+    if (chunk.done) break;
+    buf += decoder.decode(chunk.value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
+  }
+  handle(buf);
+  if (!final) throw Object.assign(new Error("The assistant stopped before finishing. Try again."), { code: "incomplete" });
+  return final; // { reply, proposals, steps, sources, timing, … }
 }
 
 // Audit trail for actions approved from Assistant cards (table: assistant_audit,

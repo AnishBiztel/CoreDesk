@@ -25,6 +25,7 @@ import sys
 import time
 import traceback
 import zipfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 import urllib.error
 import urllib.parse
@@ -42,6 +43,11 @@ MODEL = os.environ.get("AI_FAST_MODEL") or os.environ.get("AI_MODEL") or ("claud
 REASONING_MODEL = os.environ.get("AI_REASONING_MODEL") or ("claude-opus-5-5" if PROVIDER == "anthropic" else "gemini-pro-latest")
 # Last resort when the others are overloaded.
 BACKUP_MODEL = os.environ.get("AI_BACKUP_MODEL") or ("claude-haiku-5-5" if PROVIDER == "anthropic" else "gemini-flash-lite-latest")
+# Gemini "thinking" tokens for the fast model (-1 = model default). Small = quicker tool picks.
+FAST_THINKING_BUDGET = int(os.environ.get("AI_FAST_THINKING_BUDGET") or 512)
+NO_THINKING_CONFIG = set()
+MODEL_COOLDOWN = {}      # model -> monotonic time until which it's skipped (rate-limited / missing)
+COOLDOWN_SECONDS = 120
 MAX_STEPS = 8          # tool-use rounds per request
 HTTP_TIMEOUT = 50
 # Whole-request time budget. Keep it a little under maxDuration in vercel.json.
@@ -120,7 +126,21 @@ class Data:
         self.s = supa
         self._clients = None
         self._products = None
-        self.corpora = {}
+        self._corpus = None
+        self._lock = threading.Lock()
+
+    def prefetch(self):
+        """Load clients and products together at the start instead of one after the other."""
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            a, b = pool.submit(self.clients), pool.submit(self.products)
+            a.result(), b.result()
+
+    def corpus(self):
+        # Built once per request and shared by every search (parallel tool calls included).
+        with self._lock:
+            if self._corpus is None:
+                self._corpus = Corpus(self)
+            return self._corpus
 
     def products(self):
         if self._products is None:
@@ -184,8 +204,13 @@ class Sources:
     def __init__(self):
         self.items = {}
         self._keys = {}
+        self._lock = threading.Lock()
 
     def add(self, kind, title, client_id=None, client=None, snippet="", ref=None):
+        with self._lock:  # tools may run in parallel
+            return self._add(kind, title, client_id, client, snippet, ref)
+
+    def _add(self, kind, title, client_id, client, snippet, ref):
         key = (kind, client_id, title, ref)
         if key in self._keys:
             return self._keys[key]
@@ -223,6 +248,7 @@ STOPWORDS = set("a an and are as at be by did do does for from has have how i in
                 "about any all can could should would tell show find give".split())
 TEXT_FILE_EXT = (".txt", ".md", ".csv", ".json", ".html", ".htm", ".doc", ".docx", ".pptx", ".xlsx")
 MAX_FILE_BYTES = 2_000_000
+FILE_TEXT_CACHE = {}   # storage path -> extracted text; kept while the function instance stays warm
 
 
 def _strip_xml(s):
@@ -258,45 +284,53 @@ def file_text(name, raw):
 class Corpus:
     """All free text in CoreDesk, split into small searchable passages, each tied to a client and a field."""
 
-    def __init__(self, data, client_ids=None):
+    def __init__(self, data):
         self.data = data
         self.docs = []
-        cs = [c for c in data.clients() if not client_ids or c["id"] in client_ids]
+        cs = data.clients()
         ids = {c["id"]: data.label(c) for c in cs}
         add = self._add
-        for c in cs:
-            cid, name = c["id"], ids[c["id"]]
-            add("Summary", name, cid, f"{name} · Summary", c.get("overview"))
-            add("Client record", name, cid, f"{name} · Contact, industry & next action",
-                " · ".join(x for x in [c.get("contact"), c.get("industry"), c.get("next_action")] if x))
-            for g in c.get("gathering") or []:
-                add("Gathering", name, cid, f"{name} · Gathering: {(g.get('question') or '')[:80]}",
-                    f"Q: {g.get('question') or ''}\nA: {g.get('answer') or '(not answered yet)'}")
-            for s in c.get("specs") or []:
-                body = "\n".join(f"{k}: {s.get(k)}" for k in ("problem", "constraints", "scopeIn", "scopeOut", "status", "owner") if s.get(k))
-                add("Spec", name, cid, f"{name} · Spec: {(s.get('problem') or '')[:60]}", body)
-            for i in c.get("issues") or []:
-                add("Issue", name, cid, f"{name} · Issue ({'resolved' if i.get('resolved') else 'open'})", i.get("text"))
-            for g in c.get("gtd") or []:
-                add("Deployment step", name, cid, f"{name} · GTD: {g.get('label') or ''}",
-                    f"{g.get('label') or ''} ({'done' if g.get('done') else 'not done'}) {g.get('note') or ''}")
-        for s in data.s.select("live_support_actions", "select=client_id,title,status,details,created_at&order=created_at.desc&limit=2000"):
-            if s.get("client_id") in ids:
-                add("Live support", ids[s["client_id"]], s["client_id"], f"{ids[s['client_id']]} · Support: {(s.get('title') or '')[:60]}",
-                    f"{s.get('title') or ''} [{s.get('status') or ''}] {s.get('details') or ''}", s.get("created_at"))
-        for m in data.s.select("comments", "select=client_id,user_email,body,created_at&order=created_at.desc&limit=3000"):
-            if m.get("client_id") in ids:
-                add("Comment", ids[m["client_id"]], m["client_id"], f"{ids[m['client_id']]} · Comment by {(m.get('user_email') or '').split('@')[0]}",
-                    m.get("body"), m.get("created_at"))
-        for a in data.s.select("client_activity", "select=client_id,user_email,detail,created_at&order=created_at.desc&limit=3000"):
-            if a.get("client_id") in ids:
-                add("Activity", ids[a["client_id"]], a["client_id"], f"{ids[a['client_id']]} · Activity",
-                    f"{(a.get('user_email') or '').split('@')[0]} {a.get('detail') or ''}", a.get("created_at"))
-        for h in data.s.select("hardware_items", "select=name,model,vendor_note,status,client_id"):
-            cid = h.get("client_id")
-            add("Hardware", ids.get(cid) or "", cid if cid in ids else None, f"Hardware: {h.get('name') or ''} {h.get('model') or ''}".strip(),
-                f"{h.get('name') or ''} {h.get('model') or ''} [{h.get('status') or ''}] {h.get('vendor_note') or ''}")
-        self._add_files(cs[:40], ids)
+        # All reads at once: the four tables and the file listings run in parallel.
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            f_support = pool.submit(data.s.select, "live_support_actions", "select=client_id,title,status,details,created_at&order=created_at.desc&limit=2000")
+            f_comments = pool.submit(data.s.select, "comments", "select=client_id,user_email,body,created_at&order=created_at.desc&limit=3000")
+            f_activity = pool.submit(data.s.select, "client_activity", "select=client_id,user_email,detail,created_at&order=created_at.desc&limit=3000")
+            f_hw = pool.submit(data.s.select, "hardware_items", "select=name,model,vendor_note,status,client_id")
+            f_files = pool.submit(self._load_files, cs[:60], ids)
+            for c in cs:
+                cid, name = c["id"], ids[c["id"]]
+                add("Summary", name, cid, f"{name} · Summary", c.get("overview"))
+                add("Client record", name, cid, f"{name} · Contact, industry & next action",
+                    " · ".join(x for x in [c.get("contact"), c.get("industry"), c.get("next_action")] if x))
+                for g in c.get("gathering") or []:
+                    add("Gathering", name, cid, f"{name} · Gathering: {(g.get('question') or '')[:80]}",
+                        f"Q: {g.get('question') or ''}\nA: {g.get('answer') or '(not answered yet)'}")
+                for sp in c.get("specs") or []:
+                    body = "\n".join(f"{k}: {sp.get(k)}" for k in ("problem", "constraints", "scopeIn", "scopeOut", "status", "owner") if sp.get(k))
+                    add("Spec", name, cid, f"{name} · Spec: {(sp.get('problem') or '')[:60]}", body)
+                for i in c.get("issues") or []:
+                    add("Issue", name, cid, f"{name} · Issue ({'resolved' if i.get('resolved') else 'open'})", i.get("text"))
+                for g in c.get("gtd") or []:
+                    add("Deployment step", name, cid, f"{name} · GTD: {g.get('label') or ''}",
+                        f"{g.get('label') or ''} ({'done' if g.get('done') else 'not done'}) {g.get('note') or ''}")
+            for sa in f_support.result():
+                if sa.get("client_id") in ids:
+                    add("Live support", ids[sa["client_id"]], sa["client_id"], f"{ids[sa['client_id']]} · Support: {(sa.get('title') or '')[:60]}",
+                        f"{sa.get('title') or ''} [{sa.get('status') or ''}] {sa.get('details') or ''}", sa.get("created_at"))
+            for m in f_comments.result():
+                if m.get("client_id") in ids:
+                    add("Comment", ids[m["client_id"]], m["client_id"], f"{ids[m['client_id']]} · Comment by {(m.get('user_email') or '').split('@')[0]}",
+                        m.get("body"), m.get("created_at"))
+            for a in f_activity.result():
+                if a.get("client_id") in ids:
+                    add("Activity", ids[a["client_id"]], a["client_id"], f"{ids[a['client_id']]} · Activity",
+                        f"{(a.get('user_email') or '').split('@')[0]} {a.get('detail') or ''}", a.get("created_at"))
+            for h in f_hw.result():
+                cid = h.get("client_id")
+                add("Hardware", ids.get(cid) or "", cid if cid in ids else None, f"Hardware: {h.get('name') or ''} {h.get('model') or ''}".strip(),
+                    f"{h.get('name') or ''} {h.get('model') or ''} [{h.get('status') or ''}] {h.get('vendor_note') or ''}")
+            for row in f_files.result():
+                add(*row)
 
     def _add(self, kind, client, client_id, title, text, when=None):
         text = (text or "").strip()
@@ -312,43 +346,53 @@ class Corpus:
             if i + size >= len(text):
                 break
 
-    def _add_files(self, clients, ids):
+    def _load_files(self, clients, ids):
+        """File names for every client, plus the text of readable files. Returns rows for _add.
+        Uploaded files never change (their names carry an upload timestamp), so text is cached across requests."""
         s = self.data.s
+        rows = []
 
         def files_of(c):
-            code, rows = _http("POST", f"{SUPABASE_URL}/storage/v1/object/list/client-files", s.h,
-                               {"prefix": c["id"], "limit": 100, "offset": 0, "sortBy": {"column": "name", "order": "asc"}}, timeout=10)
-            return c, (rows if code == 200 and isinstance(rows, list) else [])
+            code, listed = _http("POST", f"{SUPABASE_URL}/storage/v1/object/list/client-files", s.h,
+                                 {"prefix": c["id"], "limit": 100, "offset": 0, "sortBy": {"column": "name", "order": "asc"}}, timeout=8)
+            return c, (listed if code == 200 and isinstance(listed, list) else [])
 
-        def read(job):
-            c, f = job
-            name = f.get("name") or ""
-            raw = _http_raw(f"{SUPABASE_URL}/storage/v1/object/authenticated/client-files/{urllib.parse.quote(c['id'] + '/' + name)}", s.h)
-            return c, name, file_text(name, raw) if raw else ""
+        def read(path, name):
+            raw = _http_raw(f"{SUPABASE_URL}/storage/v1/object/authenticated/client-files/{urllib.parse.quote(path)}", s.h)
+            text = file_text(name, raw) if raw else ""
+            if raw is not None:
+                FILE_TEXT_CACHE[path] = text
+            return text
 
         try:
-            with ThreadPoolExecutor(max_workers=8) as pool:
-                listed = list(pool.map(files_of, clients))
+            with ThreadPoolExecutor(max_workers=12) as pool:
                 jobs = []
-                for c, rows in listed:
-                    for f in rows:
+                for c, listed in pool.map(files_of, clients):
+                    for f in listed:
                         name = f.get("name") or ""
-                        size = ((f.get("metadata") or {}).get("size") or 0)
+                        if not name or name.startswith("."):
+                            continue
                         shown = re.sub(r"^\d{10,}-", "", name)
-                        self._add("File", ids[c["id"]], c["id"], f"{ids[c['id']]} · File: {shown}", f"File name: {shown}")
-                        if name.lower().endswith(TEXT_FILE_EXT) and size <= MAX_FILE_BYTES and len(jobs) < 40:
-                            jobs.append((c, f))
-                for c, name, text in pool.map(read, jobs):
-                    shown = re.sub(r"^\d{10,}-", "", name)
-                    self._add("File", ids[c["id"]], c["id"], f"{ids[c['id']]} · File: {shown}", text)
+                        title = f"{ids[c['id']]} · File: {shown}"
+                        rows.append(("File", ids[c["id"]], c["id"], title, f"File name: {shown}"))
+                        path = f"{c['id']}/{name}"
+                        size = (f.get("metadata") or {}).get("size") or 0
+                        if path in FILE_TEXT_CACHE:
+                            rows.append(("File", ids[c["id"]], c["id"], title, FILE_TEXT_CACHE[path]))
+                        elif name.lower().endswith(TEXT_FILE_EXT) and size <= MAX_FILE_BYTES and len(jobs) < 60:
+                            jobs.append((c, title, path, name))
+                futures = [(c, title, pool.submit(read, path, name)) for c, title, path, name in jobs]
+                for c, title, fut in futures:
+                    rows.append(("File", ids[c["id"]], c["id"], title, fut.result()))
         except Exception as e:  # files are a bonus; never fail the search over them
             print(f"[agent] file indexing skipped: {e}", file=sys.stderr)
+        return rows
 
-    def search(self, query, kinds=None, limit=12):
+    def search(self, query, kinds=None, client_ids=None, limit=12):
         terms = [t for t in re.findall(r"[\w.\-/]+", (query or "").lower()) if len(t) > 1 and t not in STOPWORDS]
         if not terms:
             return []
-        docs = [d for d in self.docs if not kinds or d["kind"].lower() in kinds]
+        docs = [d for d in self.docs if (not kinds or d["kind"].lower() in kinds) and (not client_ids or d["client_id"] in client_ids)]
         pats = {t: re.compile(r"(?<![\w])" + re.escape(t), re.I) for t in terms}
         df = {t: sum(1 for d in docs if pats[t].search(d["text"])) for t in terms}
         n = max(len(docs), 1)
@@ -570,9 +614,12 @@ def build_dashboard(data, args):
         return {"error": "No clients match that filter. Use list_clients to see names."}
 
     iso = prev_since.strftime("%Y-%m-%dT%H:%M:%SZ")
-    acts = data.s.select("client_activity", f"select=client_id,user_email,action,detail,created_at&created_at=gte.{iso}&order=created_at.desc&limit=5000")
-    comments = data.s.select("comments", f"select=client_id,user_email,body,created_at&created_at=gte.{iso}&order=created_at.desc&limit=2000")
-    support = data.s.select("live_support_actions", "select=client_id,title,status,created_at,resolved_at&limit=5000")
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        acts, comments, support = pool.map(lambda q: data.s.select(*q), [
+            ("client_activity", f"select=client_id,user_email,action,detail,created_at&created_at=gte.{iso}&order=created_at.desc&limit=5000"),
+            ("comments", f"select=client_id,user_email,body,created_at&created_at=gte.{iso}&order=created_at.desc&limit=2000"),
+            ("live_support_actions", "select=client_id,title,status,created_at,resolved_at&limit=5000"),
+        ])
 
     events = []
     for a in acts:
@@ -662,11 +709,8 @@ def run_read_tool(data, name, args, src):
             if not found:
                 return {"error": f"No client matches '{args['client']}'. Use list_clients to see names."}
             ids = {c["id"] for c in found}
-        key = frozenset(ids) if ids else None
-        if key not in data.corpora:
-            data.corpora[key] = Corpus(data, ids)
         kinds = {k.lower() for k in (args.get("kinds") or [])}
-        hits = data.corpora[key].search(args.get("query"), kinds)
+        hits = data.corpus().search(args.get("query"), kinds, ids)
         if not hits:
             return {"results": [], "note": "Nothing in CoreDesk matches. Try other words, or say it isn't recorded and suggest asking the client."}
         return {"results": [{"source": src.add(h["kind"], h["title"], h["client_id"], h["client"], h["snippet"]),
@@ -700,10 +744,13 @@ def run_read_tool(data, name, args, src):
             return {"multiple_matches": [data.summary(c) for c in found[:10]], "hint": "Ask the user which one, or pick by department."}
         c = found[0]
         cid = c["id"]
-        support = data.s.select("live_support_actions", f"select=title,status,owner_email,details,created_at,resolved_at&client_id=eq.{cid}&order=created_at.desc&limit=20")
-        activity = data.s.select("client_activity", f"select=user_email,detail,created_at&client_id=eq.{cid}&order=created_at.desc&limit=25")
-        comments = data.s.select("comments", f"select=user_email,body,created_at&client_id=eq.{cid}&order=created_at.desc&limit=15")
-        hw = data.s.select("hardware_items", f"select=name,model,price,vendor_note,status&client_id=eq.{cid}")
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            support, activity, comments, hw = pool.map(lambda q: data.s.select(*q), [
+                ("live_support_actions", f"select=title,status,owner_email,details,created_at,resolved_at&client_id=eq.{cid}&order=created_at.desc&limit=20"),
+                ("client_activity", f"select=user_email,detail,created_at&client_id=eq.{cid}&order=created_at.desc&limit=25"),
+                ("comments", f"select=user_email,body,created_at&client_id=eq.{cid}&order=created_at.desc&limit=15"),
+                ("hardware_items", f"select=name,model,price,vendor_note,status&client_id=eq.{cid}"),
+            ])
         out = data.summary(c)
         name_ = data.label(c)
 
@@ -756,8 +803,10 @@ DOMAIN_PRIMER = """Domain primer (use for reasoning; it is general knowledge, no
 - POCs: agree success criteria up front (detection rate, false rejects, cycle time, data volume, duration), representative defect samples, baseline the current manual process, sign-off owner.
 - Product practice: start from the problem statement and business impact (scrap, rework, warranty, customer complaints, manpower), separate must-haves from nice-to-haves, make scope in/out explicit, list open questions and owners."""
 
-ROUTE_RE = re.compile(r"\b(prd|strateg\w*|poc|proof of concept|plan|recommend\w*|compar\w*|analy\w*|fit|feasib\w*|architect\w*|"
-                      r"proposal|roadmap|risks?|trade-?offs?|why|should (we|i)|approach|solution|design|evaluate|assess\w*)\b", re.I)
+# Only genuinely heavy work goes to the slower reasoning model; lookups, briefings, emails and dashboards stay fast.
+ROUTE_RE = re.compile(r"\b(prds?|product requirements?|strateg\w*|poc plan|proof of concept|roadmap|business case|"
+                      r"recommend\w*|compar\w*|feasib\w*|architect\w*|trade-?offs?|pros and cons|which product|"
+                      r"product fit|go-to-market|gtm|write (a|the) (plan|proposal|strategy))\b", re.I)
 
 
 def pick_mode(history):
@@ -787,6 +836,7 @@ Grounding and citations (strict):
 - No [S..] markers inside emails or documents you draft (draft_email, write_document) — those go to people outside this chat.
 
 How to work:
+- Speed matters: request ALL the lookups you need in the same turn (several tool calls at once — e.g. get_client plus 2 searches), not one per turn. Most questions need one round of lookups, then the answer.
 - Look things up with the read tools before answering; don't guess client facts. Use IDs returned by tools.
 - For anything detailed (what was said, requirements, history, a briefing, a PRD) use search_coredesk as well as get_client — it reads notes, comments, support details and uploaded files. Try 2-3 different keyword searches if needed.
 - To act, use the action tools (draft_email, update_client, update_gathering, add_issue, write_document). They are only PROPOSALS shown to the user as cards with Approve buttons — never say something was sent, saved or changed; say it's ready for review.
@@ -820,7 +870,14 @@ def call_gemini(system, messages, tools, timeout=HTTP_TIMEOUT, model=MODEL):
         "tools": [{"functionDeclarations": [{"name": t["name"], "description": t["description"], "parameters": _gemini_schema(t["parameters"])} for t in tools]}],
         "generationConfig": {"temperature": 0.4, "maxOutputTokens": 8192},
     }
+    # Quick lookups don't need long hidden "thinking" before each tool call; the reasoning model keeps its default.
+    if model != REASONING_MODEL and FAST_THINKING_BUDGET >= 0 and model not in NO_THINKING_CONFIG:
+        body["generationConfig"]["thinkingConfig"] = {"thinkingBudget": FAST_THINKING_BUDGET}
     code, data = _http("POST", url, body=body, timeout=timeout)
+    if code == 400 and "thinkingConfig" in body["generationConfig"] and "think" in json.dumps(data).lower():
+        NO_THINKING_CONFIG.add(model)  # this model doesn't take a budget; don't send one again
+        body["generationConfig"].pop("thinkingConfig")
+        code, data = _http("POST", url, body=body, timeout=timeout)
     if code != 200:
         msg = (data or {}).get("error", {}).get("message") if isinstance(data, dict) else None
         print(f"[agent] Gemini {model} {code}: {json.dumps(data)[:2000]}", file=sys.stderr)
@@ -874,17 +931,45 @@ def to_provider_history(history):
     return out
 
 
-def run_agent(supa, user_email, history, started=None):
-    deadline = (started or time.monotonic()) + TIME_BUDGET
+def run_agent(supa, user_email, history, started=None, emit=None):
+    """emit(event_dict), if given, receives live progress: {"type": "step", "label": …} / {"type": "status", "label": …}."""
+    t0 = started or time.monotonic()
+    deadline = t0 + TIME_BUDGET
+    emit = emit or (lambda ev: None)
+    timing = {"ai_ms": 0, "tools_ms": 0, "rounds": 0}
+    mode = pick_mode(history)
+    model = REASONING_MODEL if mode == "reasoning" else MODEL
+    emit({"type": "status", "label": "Thinking deeply…" if mode == "reasoning" else "Thinking…", "mode": mode})
     data = Data(supa)
+    data.prefetch()
     system = system_prompt(user_email, data)
     tools = READ_TOOLS + ACTION_TOOLS + [DASHBOARD_TOOL]
     messages = to_provider_history(history)
     proposals, steps, final_text = [], [], ""
     timed_out = False
     src = Sources()
-    mode = pick_mode(history)
-    model = REASONING_MODEL if mode == "reasoning" else MODEL
+
+    def run_one(call):
+        """Run one tool call. Returns (result, step, new_proposals)."""
+        name, args = call["name"], call.get("args") or {}
+        step = {"tool": name, "label": _step_label(name, args, data)}
+        if name in ACTION_NAMES:
+            return ({"status": "ready_for_user_review", "note": "Shown to the user as a card to approve. Not executed yet."},
+                    step, [{"type": name, "args": args}])
+        if name == "create_dashboard":
+            try:
+                dash = build_dashboard(data, args)
+            except Exception as e:
+                dash = {"error": str(e)}
+            if "error" in dash:
+                return dash, step, []
+            result = {"status": "shown_to_user", **{k: dash[k] for k in ("days", "client_count", "kpis", "by_client", "by_type", "by_person", "stages", "quiet", "overdue")},
+                      "recent": dash["recent"][:10]}
+            return result, step, [{"type": "dashboard", "args": {"title": dash["title"]}, "data": dash}]
+        try:
+            return run_read_tool(data, name, args, src), step, []
+        except Exception as e:  # keep the conversation going
+            return {"error": str(e)}, step, []
 
     for _ in range(MAX_STEPS):
         left = deadline - time.monotonic()
@@ -892,7 +977,12 @@ def run_agent(supa, user_email, history, started=None):
             timed_out = True
             break
         try:
-            text, calls, assistant_msg, model = call_resilient(system, messages, tools, deadline, model)
+            t = time.monotonic()
+            text, calls, assistant_msg, used = call_resilient(system, messages, tools, deadline, model,
+                                                              on_switch=lambda m: emit({"type": "status", "label": "AI is busy — switching to a backup model…"}))
+            timing["ai_ms"] += int((time.monotonic() - t) * 1000)
+            timing["rounds"] += 1
+            model = used
             if model != REASONING_MODEL:
                 mode = "fast"
         except Timeout as e:
@@ -908,32 +998,23 @@ def run_agent(supa, user_email, history, started=None):
         if not calls:
             break
 
+        # Several lookups asked for at once run side by side; results keep the model's order.
+        t = time.monotonic()
+        for c in calls:
+            emit({"type": "status", "label": _step_label(c["name"], c.get("args") or {}, data) + "…"})
+        if len(calls) > 1:
+            with ThreadPoolExecutor(max_workers=min(6, len(calls))) as pool:
+                outcomes = list(pool.map(run_one, calls))
+        else:
+            outcomes = [run_one(calls[0])]
+        timing["tools_ms"] += int((time.monotonic() - t) * 1000)
         results = []
-        for call in calls:
-            name, args = call["name"], call.get("args") or {}
-            if name in ACTION_NAMES:
-                proposals.append({"type": name, "args": args})
-                steps.append({"tool": name, "label": _step_label(name, args, data)})
-                result = {"status": "ready_for_user_review", "note": "Shown to the user as a card to approve. Not executed yet."}
-            elif name == "create_dashboard":
-                try:
-                    dash = build_dashboard(data, args)
-                except Exception as e:
-                    dash = {"error": str(e)}
-                if "error" not in dash:
-                    proposals.append({"type": "dashboard", "args": {"title": dash["title"]}, "data": dash})
-                    result = {"status": "shown_to_user", **{k: dash[k] for k in ("days", "client_count", "kpis", "by_client", "by_type", "by_person", "stages", "quiet", "overdue")},
-                              "recent": dash["recent"][:10]}
-                else:
-                    result = dash
-                steps.append({"tool": name, "label": _step_label(name, args, data)})
-            else:
-                try:
-                    result = run_read_tool(data, name, args, src)
-                except Exception as e:  # keep the conversation going
-                    result = {"error": str(e)}
-                steps.append({"tool": name, "label": _step_label(name, args, data)})
+        for call, (result, step, new_props) in zip(calls, outcomes):
+            steps.append(step)
+            proposals.extend(new_props)
+            emit({"type": "step", "label": step["label"]})
             results.append((call, result))
+        emit({"type": "status", "label": "Writing the answer…"})
 
         if PROVIDER == "anthropic":
             messages.append({"role": "user", "content": [
@@ -964,25 +1045,35 @@ def run_agent(supa, user_email, history, started=None):
         note = "I ran out of time before finishing. Here's what I got to — ask me to continue."
         final_text = f"{final_text}\n\n{note}" if final_text else note
     final_text = src.clean(final_text)
+    timing["total_ms"] = int((time.monotonic() - t0) * 1000)
+    print(f"[agent] done in {timing['total_ms']} ms (ai {timing['ai_ms']} ms over {timing['rounds']} rounds, "
+          f"tools {timing['tools_ms']} ms, model {model})", file=sys.stderr)
     return {"reply": final_text or "Done.", "proposals": proposals, "steps": steps,
             "sources": src.cited(final_text), "looked_at": len(src.items),
-            "mode": mode, "model": model}
+            "mode": mode, "model": model, "timing": timing}
 
 
-BUSY_CODES = (429, 500, 502, 503, 504, 529)   # overloaded / rate-limited: worth a retry
-RETRY_PAUSES = (2, 5)                         # seconds before the 2nd and 3rd try on the same model
+BUSY_CODES = (429, 500, 502, 503, 504, 529)   # overloaded / rate-limited: try again or another model
+RETRY_CODES = (500, 502, 503, 504, 529)       # brief overloads: worth retrying the same model
+RETRY_PAUSES = (1, 3)                         # seconds before the 2nd and 3rd try on the same model
 
 
-def call_resilient(system, messages, tools, deadline, model):
+def call_resilient(system, messages, tools, deadline, model, on_switch=None):
     """Call the AI, riding out busy spells: retry the same model, then step down to the fast and backup models.
     Returns (text, calls, assistant_msg, model_used)."""
     call = call_anthropic if PROVIDER == "anthropic" else call_gemini
     chain = list(dict.fromkeys(m for m in (model, MODEL, BACKUP_MODEL) if m))
+    # Skip models that just failed with a rate limit / not-found, unless nothing else is left.
+    now = time.monotonic()
+    ready = [m for m in chain if MODEL_COOLDOWN.get(m, 0) <= now]
+    chain = ready or chain
     last = None
     for i, m in enumerate(chain):
-        if i:
-            print(f"[agent] {chain[i - 1]} unavailable ({last}); switching to {m}", file=sys.stderr)
+        if i or m != model:
+            print(f"[agent] {model if not i else chain[i - 1]} unavailable ({last or 'cooling down'}); using {m}", file=sys.stderr)
             _drop_thought_signatures(messages)
+            if on_switch and i:
+                on_switch(m)
         for attempt in range(len(RETRY_PAUSES) + 1):
             left = deadline - time.monotonic()
             if left < MIN_AI_WAIT:
@@ -991,8 +1082,13 @@ def call_resilient(system, messages, tools, deadline, model):
                 return (*call(system, messages, tools, timeout=min(left, 240), model=m), m)
             except ModelUnavailable as e:
                 last = e
-                if e.code not in BUSY_CODES or attempt == len(RETRY_PAUSES):
-                    break  # not a busy error, or retried enough → next model
+                # Rate limits (429) and missing models won't clear in a second: go straight to the next model,
+                # and skip this one for a while so the next questions don't pay for the failed call again.
+                if e.code not in RETRY_CODES:
+                    MODEL_COOLDOWN[m] = time.monotonic() + COOLDOWN_SECONDS
+                    break
+                if attempt == len(RETRY_PAUSES):
+                    break
                 time.sleep(min(RETRY_PAUSES[attempt], max(0, left - MIN_AI_WAIT - 1)))
     raise RuntimeError(f"The AI service is overloaded right now (tried {', '.join(chain)}). "
                        f"This is on Google's side and usually clears within a minute — please try again. ({last})")
@@ -1072,14 +1168,42 @@ class handler(BaseHTTPRequestHandler):
             if not history or history[-1].get("role") != "user":
                 return self._send(400, {"error": "bad_request", "message": "Send the conversation ending with a user message."})
 
-            result = run_agent(supa, user.get("email") or "the user", history, started)
+            email = user.get("email") or "the user"
+            if "application/x-ndjson" in (self.headers.get("Accept") or ""):
+                return self._stream(supa, email, history, started)
+            result = run_agent(supa, email, history, started)
             return self._send(200, result)
-        except Timeout as e:
-            print(f"[agent] timeout: {e}", file=sys.stderr)
-            return self._send(504, {"error": "timeout", "message": f"CoreDesk data took too long to load ({e}). Try again in a moment."})
-        except RuntimeError as e:
-            print(f"[agent] AI error: {e}", file=sys.stderr)
-            return self._send(502, {"error": "ai_error", "message": str(e)})
         except Exception as e:
-            print("[agent] server error:\n" + traceback.format_exc(), file=sys.stderr)
-            return self._send(500, {"error": "server_error", "message": f"Something went wrong: {e}"})
+            return self._send(*_error_payload(e))
+
+    def _stream(self, supa, email, history, started):
+        """Live progress: one JSON object per line — status/step events while working, then final (or error)."""
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+
+        def emit(ev):
+            try:
+                self.wfile.write((json.dumps(ev, default=str) + "\n").encode())
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # the browser went away; finish quietly
+
+        try:
+            emit({"type": "final", **run_agent(supa, email, history, started, emit=emit)})
+        except Exception as e:
+            code, payload = _error_payload(e)
+            emit({"type": "error", "status": code, **payload})
+
+
+def _error_payload(e):
+    if isinstance(e, Timeout):
+        print(f"[agent] timeout: {e}", file=sys.stderr)
+        return 504, {"error": "timeout", "message": f"CoreDesk data took too long to load ({e}). Try again in a moment."}
+    if isinstance(e, RuntimeError):
+        print(f"[agent] AI error: {e}", file=sys.stderr)
+        return 502, {"error": "ai_error", "message": str(e)}
+    print("[agent] server error:\n" + traceback.format_exc(), file=sys.stderr)
+    return 500, {"error": "server_error", "message": f"Something went wrong: {e}"}
