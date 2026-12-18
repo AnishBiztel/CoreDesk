@@ -17,6 +17,8 @@ No third-party packages — only the Python standard library.
 """
 import json
 import os
+import sys
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -350,6 +352,7 @@ def call_gemini(system, messages, tools):
     code, data = _http("POST", url, body=body)
     if code != 200:
         msg = (data or {}).get("error", {}).get("message") if isinstance(data, dict) else None
+        print(f"[agent] Gemini {code}: {json.dumps(data)[:2000]}", file=sys.stderr)
         raise RuntimeError(f"Gemini error {code}: {msg or 'request failed'}")
     cand = (data.get("candidates") or [{}])[0]
     parts = (cand.get("content") or {}).get("parts") or []
@@ -370,6 +373,7 @@ def call_anthropic(system, messages, tools):
     code, data = _http("POST", "https://api.anthropic.com/v1/messages", headers, body)
     if code != 200:
         msg = (data or {}).get("error", {}).get("message") if isinstance(data, dict) else None
+        print(f"[agent] Claude {code}: {json.dumps(data)[:2000]}", file=sys.stderr)
         raise RuntimeError(f"Claude error {code}: {msg or 'request failed'}")
     blocks = data.get("content") or []
     text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
@@ -496,6 +500,7 @@ class handler(BaseHTTPRequestHandler):
             supa = Supa(token)
             user = supa.user() if token else None
             if not user:
+                print(f"[agent] auth failed (token present: {bool(token)})", file=sys.stderr)
                 return self._send(401, {"error": "unauthorized", "message": "Please sign in again."})
 
             length = int(self.headers.get("Content-Length") or 0)
@@ -509,6 +514,8 @@ class handler(BaseHTTPRequestHandler):
             result = run_agent(supa, user.get("email") or "the user", history)
             return self._send(200, result)
         except RuntimeError as e:
+            print(f"[agent] AI error: {e}", file=sys.stderr)
             return self._send(502, {"error": "ai_error", "message": str(e)})
         except Exception as e:
+            print("[agent] server error:\n" + traceback.format_exc(), file=sys.stderr)
             return self._send(500, {"error": "server_error", "message": f"Something went wrong: {e}"})
