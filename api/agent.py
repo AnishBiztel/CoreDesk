@@ -18,6 +18,7 @@ No third-party packages — only the Python standard library.
 import json
 import os
 import sys
+import time
 import traceback
 import urllib.error
 import urllib.parse
@@ -33,6 +34,13 @@ PROVIDER = (os.environ.get("AI_PROVIDER") or ("anthropic" if ANTHROPIC_KEY and n
 MODEL = os.environ.get("AI_MODEL") or ("claude-sonnet-5-5" if PROVIDER == "anthropic" else "gemini-flash-latest")
 MAX_STEPS = 8          # tool-use rounds per request
 HTTP_TIMEOUT = 50
+# Whole-request time budget. Keep it a little under maxDuration in vercel.json.
+TIME_BUDGET = float(os.environ.get("AGENT_TIME_BUDGET") or 280)
+MIN_AI_WAIT = 10       # don't start an AI round with less time than this left
+
+
+class Timeout(Exception):
+    pass
 
 
 # --------------------------------------------------------------------------- HTTP helpers
@@ -49,6 +57,12 @@ def _http(method, url, headers=None, body=None, timeout=HTTP_TIMEOUT):
             return e.code, json.loads(e.read().decode() or "null")
         except Exception:
             return e.code, None
+    except TimeoutError as e:  # socket.timeout is TimeoutError on Python 3.10+
+        raise Timeout(f"{urllib.parse.urlsplit(url).netloc} took longer than {int(timeout)}s") from e
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, TimeoutError):
+            raise Timeout(f"{urllib.parse.urlsplit(url).netloc} took longer than {int(timeout)}s") from e
+        raise
 
 
 class Supa:
@@ -319,7 +333,10 @@ def run_read_tool(data, name, args):
 # --------------------------------------------------------------------------- prompt
 
 def system_prompt(user_email, data):
-    products = ", ".join(p.get("name") for p in data.products() if p.get("name")) or "AI Supervisor"
+    try:
+        products = ", ".join(p.get("name") for p in data.products() if p.get("name")) or "AI Supervisor"
+    except Timeout:
+        products = "AI Supervisor"
     return f"""You are the CoreDesk Assistant — the personal agent of {user_email}, who handles client solutions and product management at BIZTEL AI (biztel.ai), a startup selling AI products to manufacturers (mostly automotive: e.g. Stellantis, Ather, Dynamatic Hydraulics).
 BIZTEL AI's products: {products}. AI Supervisor is a vision/camera-based AI system for inspection and process monitoring on production lines. For the other products, rely only on what CoreDesk data says about them — never invent capabilities, prices or commitments.
 
@@ -341,7 +358,7 @@ def _gemini_schema(s):
     return s
 
 
-def call_gemini(system, messages, tools):
+def call_gemini(system, messages, tools, timeout=HTTP_TIMEOUT):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(MODEL)}:generateContent?key={GEMINI_KEY}"
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
@@ -349,7 +366,7 @@ def call_gemini(system, messages, tools):
         "tools": [{"functionDeclarations": [{"name": t["name"], "description": t["description"], "parameters": _gemini_schema(t["parameters"])} for t in tools]}],
         "generationConfig": {"temperature": 0.4, "maxOutputTokens": 8192},
     }
-    code, data = _http("POST", url, body=body)
+    code, data = _http("POST", url, body=body, timeout=timeout)
     if code != 200:
         msg = (data or {}).get("error", {}).get("message") if isinstance(data, dict) else None
         print(f"[agent] Gemini {code}: {json.dumps(data)[:2000]}", file=sys.stderr)
@@ -361,7 +378,7 @@ def call_gemini(system, messages, tools):
     return text, calls, {"role": "model", "parts": parts}
 
 
-def call_anthropic(system, messages, tools):
+def call_anthropic(system, messages, tools, timeout=HTTP_TIMEOUT):
     body = {
         "model": MODEL,
         "max_tokens": 8000,
@@ -370,7 +387,7 @@ def call_anthropic(system, messages, tools):
         "tools": [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools],
     }
     headers = {"x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01"}
-    code, data = _http("POST", "https://api.anthropic.com/v1/messages", headers, body)
+    code, data = _http("POST", "https://api.anthropic.com/v1/messages", headers, body, timeout=timeout)
     if code != 200:
         msg = (data or {}).get("error", {}).get("message") if isinstance(data, dict) else None
         print(f"[agent] Claude {code}: {json.dumps(data)[:2000]}", file=sys.stderr)
@@ -398,18 +415,30 @@ def to_provider_history(history):
     return out
 
 
-def run_agent(supa, user_email, history):
+def run_agent(supa, user_email, history, started=None):
+    deadline = (started or time.monotonic()) + TIME_BUDGET
     data = Data(supa)
     system = system_prompt(user_email, data)
     tools = READ_TOOLS + ACTION_TOOLS
     messages = to_provider_history(history)
     proposals, steps, final_text = [], [], ""
+    timed_out = False
 
     for _ in range(MAX_STEPS):
-        if PROVIDER == "anthropic":
-            text, calls, assistant_msg = call_anthropic(system, messages, tools)
-        else:
-            text, calls, assistant_msg = call_gemini(system, messages, tools)
+        left = deadline - time.monotonic()
+        if left < MIN_AI_WAIT:
+            timed_out = True
+            break
+        call = call_anthropic if PROVIDER == "anthropic" else call_gemini
+        try:
+            text, calls, assistant_msg = call(system, messages, tools, timeout=min(left, 240))
+        except Timeout as e:
+            print(f"[agent] AI timeout: {e}", file=sys.stderr)
+            if not (proposals or steps):
+                raise RuntimeError("The AI model took too long to respond. Try again, or ask for something smaller "
+                                   "(e.g. one section of the PRD at a time).")
+            timed_out = True
+            break
         messages.append(assistant_msg)
         if text:
             final_text = text
@@ -441,13 +470,20 @@ def run_agent(supa, user_email, history):
             ]})
 
     # Attach client names to proposals so the browser can show them.
-    names = {c["id"]: (c.get("name") or "Untitled") + (f" · {c.get('department_name')}" if c.get("department_name") else "") for c in data.clients()}
+    try:
+        clients = data.clients()
+    except Timeout:
+        clients = []
+    names = {c["id"]: (c.get("name") or "Untitled") + (f" · {c.get('department_name')}" if c.get("department_name") else "") for c in clients}
     for p in proposals:
         cid = p["args"].get("client_id")
         if cid:
             p["client_name"] = names.get(cid)
     if not final_text and proposals:
         final_text = "Here's what I've prepared — review and approve below."
+    if timed_out:
+        note = "I ran out of time before finishing. Here's what I got to — ask me to continue."
+        final_text = f"{final_text}\n\n{note}" if final_text else note
     return {"reply": final_text or "Done.", "proposals": proposals, "steps": steps}
 
 
@@ -489,6 +525,7 @@ class handler(BaseHTTPRequestHandler):
                          "configured": bool(GEMINI_KEY if PROVIDER == "gemini" else ANTHROPIC_KEY) and bool(SUPABASE_URL and SUPABASE_ANON)})
 
     def do_POST(self):
+        started = time.monotonic()
         try:
             if not (SUPABASE_URL and SUPABASE_ANON):
                 return self._send(500, {"error": "server_config", "message": "Supabase URL / anon key are not set on the server."})
@@ -511,8 +548,11 @@ class handler(BaseHTTPRequestHandler):
             if not history or history[-1].get("role") != "user":
                 return self._send(400, {"error": "bad_request", "message": "Send the conversation ending with a user message."})
 
-            result = run_agent(supa, user.get("email") or "the user", history)
+            result = run_agent(supa, user.get("email") or "the user", history, started)
             return self._send(200, result)
+        except Timeout as e:
+            print(f"[agent] timeout: {e}", file=sys.stderr)
+            return self._send(504, {"error": "timeout", "message": f"CoreDesk data took too long to load ({e}). Try again in a moment."})
         except RuntimeError as e:
             print(f"[agent] AI error: {e}", file=sys.stderr)
             return self._send(502, {"error": "ai_error", "message": str(e)})

@@ -1,5 +1,5 @@
 {
   "functions": {
-    "api/agent.py": { "maxDuration": 60 }
+    "api/agent.py": { "maxDuration": 300 }
   }
 }
