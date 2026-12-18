@@ -1,10 +1,11 @@
 import { useState } from "react";
 import Logo from "./Logo";
-import { NavOverview, NavClients, NavSupport, NavRoadmap, NavSchedule, NavHardware, Plus, Settings, Trash2, Download, Upload, LogOut, MoreHorizontal, X } from "../lib/icons";
+import { NavAssistant, NavOverview, NavClients, NavSupport, NavRoadmap, NavSchedule, NavHardware, Plus, Settings, Trash2, Download, Upload, LogOut, MoreHorizontal, X } from "../lib/icons";
 import { initials } from "../lib/helpers";
 
 const TABS = [
   { key: "overview", label: "Overview", icon: NavOverview },
+  { key: "assistant", label: "Assistant", icon: NavAssistant },
   { key: "clients", label: "Clients", icon: NavClients },
   { key: "support", label: "Live Support", icon: NavSupport },
   { key: "roadmap", label: "Roadmap", icon: NavRoadmap },
@@ -111,7 +112,7 @@ export default function TopNav({
               onClick={() => onNavigate(t.key)}
             >
               <Icon size={19} />
-              <span>{t.label === "Hardware / BOM" ? "Hardware" : t.label === "Live Support" ? "Support" : t.label}</span>
+              <span>{t.label === "Hardware / BOM" ? "Hardware" : t.label === "Live Support" ? "Support" : t.label === "Assistant" ? "AI" : t.label}</span>
             </button>
           );
         })}

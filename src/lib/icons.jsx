@@ -19,12 +19,15 @@ import AddCircleUrl from "../assets/fluent/add_circle.svg";
 import DismissCircleUrl from "../assets/fluent/dismiss_circle.svg";
 import ChatUrl from "../assets/fluent/chat.svg";
 import HistoryUrl from "../assets/fluent/history.svg";
+import BotUrl from "../assets/fluent/bot.svg";
 import BuildingUrl from "../assets/fluent/building.svg";
 import ClockAlarmUrl from "../assets/fluent/clock_alarm.svg";
 import ClockUrl from "../assets/fluent/clock.svg";
 
 const P = {
-"box": ["m10 7.96 3.03-1.21-7.5-3-2.59 1.03a2 2 0 0 0-.36.21zm-7.96-2.1Q2 6 2 6.17v7.64c0 .62.37 1.17.94 1.4l5.76 2.3q.4.15.8.21v-8.9zm8.46 11.87q.4-.05.8-.21l5.76-2.3c.57-.23.94-.78.94-1.4V6.18q0-.17-.04-.33L10.5 8.84zM17.42 5l-3.04 1.22-7.5-3 1.82-.73a3.5 3.5 0 0 1 2.6 0l5.76 2.3q.2.09.36.21"],
+"box": [
+"m10 7.96 3.03-1.21-7.5-3-2.59 1.03a2 2 0 0 0-.36.21zm-7.96-2.1Q2 6 2 6.17v7.64c0 .62.37 1.17.94 1.4l5.76 2.3q.4.15.8.21v-8.9zm8.46 11.87q.4-.05.8-.21l5.76-2.3c.57-.23.94-.78.94-1.4V6.18q0-.17-.04-.33L10.5 8.84zM17.42 5l-3.04 1.22-7.5-3 1.82-.73a3.5 3.5 0 0 1 2.6 0l5.76 2.3q.2.09.36.21"
+],
 "delete": [
 "M8.5 4h3a1.5 1.5 0 0 0-3 0m-1 0a2.5 2.5 0 0 1 5 0h5a.5.5 0 0 1 0 1h-1.05l-1.2 10.34A3 3 0 0 1 12.27 18H7.73a3 3 0 0 1-2.98-2.66L3.55 5H2.5a.5.5 0 0 1 0-1zM9 8a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0zm2.5-.5a.5.5 0 0 0-.5.5v6a.5.5 0 0 0 1 0V8a.5.5 0 0 0-.5-.5"
 ],
@@ -162,6 +165,21 @@ const P = {
 ],
 "person": [
 "M10 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8m-5 9a2 2 0 0 0-2 2c0 1.7.83 2.97 2.13 3.8A9 9 0 0 0 10 18c1.85 0 3.58-.39 4.87-1.2A4.4 4.4 0 0 0 17 13a2 2 0 0 0-2-2z"
+],
+"sparkle": [
+"M7.4 12.8a1.04 1.04 0 0 0 1.59-.51l.45-1.37a2.3 2.3 0 0 1 1.47-1.48l1.4-.45A1.04 1.04 0 0 0 12.25 7l-1.37-.45A2.3 2.3 0 0 1 9.4 5.08L8.95 3.7a1 1 0 0 0-.82-.68 1.04 1.04 0 0 0-1.15.7l-.46 1.4a2.3 2.3 0 0 1-1.44 1.45L3.7 7a1.04 1.04 0 0 0 .02 1.97l1.37.45a2.3 2.3 0 0 1 1.48 1.48l.46 1.4q.1.3.38.5m6.14 4.05a.8.8 0 0 0 1.22-.4l.25-.76a1.1 1.1 0 0 1 .68-.68l.77-.25a.8.8 0 0 0-.02-1.52l-.77-.25a1.1 1.1 0 0 1-.68-.68l-.25-.77a.8.8 0 0 0-1.52.01l-.24.76a1.1 1.1 0 0 1-.67.68l-.77.25a.8.8 0 0 0 0 1.52l.77.25a1.1 1.1 0 0 1 .68.68l.25.77q.09.25.3.4"
+],
+"copy": [
+"M7 11a4 4 0 0 0 4 4h1a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h2zm8-9a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z"
+],
+"mail": [
+"M18 7.37v7.13a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 2 14.5V7.37l7.75 4.56c.15.1.35.1.5 0zM15.5 4a2.5 2.5 0 0 1 2.48 2.22L10 10.92l-7.98-4.7A2.5 2.5 0 0 1 4.5 4z"
+],
+"document_arrow_down": [
+"M10 2v4.5c0 .83.67 1.5 1.5 1.5H16v8.5c0 .83-.67 1.5-1.5 1.5H9.74A5.5 5.5 0 0 0 4 9.2V3.5C4 2.67 4.67 2 5.5 2zm1 .25V6.5c0 .28.22.5.5.5h4.25zM5.5 19a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9m-2.35-4.15a.5.5 0 0 1 .7-.7L5 15.29V12.5a.5.5 0 0 1 1 0v2.8l1.15-1.15a.5.5 0 0 1 .7.7l-2 2a.5.5 0 0 1-.35.15.5.5 0 0 1-.35-.14z"
+],
+"arrow_clockwise": [
+"M4 10a6 6 0 0 1 9.97-4.5h-1.22a.75.75 0 0 0 0 1.5h3c.41 0 .75-.34.75-.75v-3a.75.75 0 0 0-1.5 0v1.16a7.5 7.5 0 1 0 2.5 5.31.75.75 0 0 0-1.5.06V10a6 6 0 0 1-12 0"
 ]
 };
 
@@ -226,6 +244,11 @@ export const ChevronDown = makeIcon("chevron_down", "ChevronDown");
 export const CheckCircle2 = makeIcon("checkmark_circle", "CheckCircle2");
 export const CalendarDays = makeIcon("calendar", "CalendarDays");
 export const Calendar = makeIcon("calendar", "Calendar");
+export const Sparkle = makeIcon("sparkle", "Sparkle");
+export const Copy = makeIcon("copy", "Copy");
+export const Mail = makeIcon("mail", "Mail");
+export const DocumentArrowDown = makeIcon("document_arrow_down", "DocumentArrowDown");
+export const ArrowClockwise = makeIcon("arrow_clockwise", "ArrowClockwise");
 export const Box = makeIcon("box", "Box");
 export const Attach = makeIcon("attach", "Attach");
 export const ClipboardTaskList = makeIcon("clipboard_task_list_ltr", "ClipboardTaskList");
@@ -259,6 +282,7 @@ const COLOR_URLS = {
   dismiss_circle: DismissCircleUrl,
   chat: ChatUrl,
   history: HistoryUrl,
+  bot: BotUrl,
   building: BuildingUrl,
   clock_alarm: ClockAlarmUrl,
   clock: ClockUrl,
@@ -291,6 +315,7 @@ export const NavSupport = navIcon("headset", "NavSupport");
 export const NavRoadmap = navIcon("board", "NavRoadmap");
 export const NavSchedule = navIcon("calendar", "NavSchedule");
 export const NavHardware = navIcon("toolbox", "NavHardware");
+export const NavAssistant = navIcon("bot", "NavAssistant");
 
 // Activity log: one color icon per event type.
 const ACTIVITY_ICONS = {

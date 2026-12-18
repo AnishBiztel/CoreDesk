@@ -1,0 +1,86 @@
+import { supabase } from "../supabaseClient";
+
+// Talks to the Python agent at /api/agent (a Vercel function).
+// The user's Supabase session token goes along so the agent reads data as them.
+export async function askAgent(messages) {
+  const { data } = await supabase.auth.getSession();
+  const token = data?.session?.access_token;
+  let res;
+  try {
+    res = await fetch("/api/agent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token || ""}` },
+      body: JSON.stringify({ messages }),
+    });
+  } catch {
+    throw Object.assign(new Error("Can't reach the assistant. Check your internet connection."), { code: "network" });
+  }
+  let body = null;
+  try { body = await res.json(); } catch { /* non-JSON (e.g. local dev without the API) */ }
+  if (!res.ok || !body) {
+    const err = new Error(body?.message || (res.status === 404
+      ? "The assistant backend isn't deployed here. It runs on the live Vercel site."
+      : "The assistant couldn't answer. Try again."));
+    err.code = body?.error || String(res.status);
+    throw err;
+  }
+  return body; // { reply, proposals, steps }
+}
+
+/* ---------- tiny, safe Markdown → HTML (escape first, then format) ---------- */
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function inline(s) {
+  return esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, "$1<em>$2</em>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+export function markdownToHtml(md) {
+  const lines = String(md || "").replace(/\r/g, "").split("\n");
+  const out = [];
+  let list = null; // "ul" | "ol"
+  let table = null;
+  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  const closeTable = () => {
+    if (!table) return;
+    const [head, ...rows] = table.filter((r) => !/^\s*\|?\s*:?-{2,}/.test(r));
+    const cells = (r) => r.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.trim());
+    out.push("<table><thead><tr>" + cells(head).map((c) => `<th>${inline(c)}</th>`).join("") + "</tr></thead><tbody>" +
+      rows.map((r) => "<tr>" + cells(r).map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>").join("") + "</tbody></table>");
+    table = null;
+  };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (/^\s*\|.*\|\s*$/.test(line)) { closeList(); (table = table || []).push(line); continue; }
+    closeTable();
+    let m;
+    if ((m = line.match(/^(#{1,4})\s+(.*)$/))) { closeList(); out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); continue; }
+    if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) { if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+    if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { if (list !== "ol") { closeList(); out.push("<ol>"); list = "ol"; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+    if (/^\s*(---|\*\*\*)\s*$/.test(line)) { closeList(); out.push("<hr>"); continue; }
+    closeList();
+    if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  closeList();
+  closeTable();
+  return out.join("\n");
+}
+
+// A Word-openable .doc from Markdown (Word reads this HTML natively).
+export function markdownToWordBlob(title, md) {
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.4}h1{font-size:20pt}h2{font-size:15pt;margin-top:18pt}h3{font-size:12.5pt}
+table{border-collapse:collapse}td,th{border:1px solid #999;padding:4pt 6pt;vertical-align:top}th{background:#eee}</style></head>
+<body>${markdownToHtml(md)}</body></html>`;
+  return new Blob(["\ufeff", html], { type: "application/msword" });
+}
+
+export function gmailComposeUrl({ to = "", subject = "", body = "" }) {
+  const q = new URLSearchParams({ view: "cm", fs: "1", to, su: subject, body });
+  return "https://mail.google.com/mail/?" + q.toString();
+}

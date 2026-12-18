@@ -20,6 +20,7 @@ import AddDepartmentModal from "./components/AddDepartmentModal";
 import ProductWorkspace from "./components/product/ProductWorkspace";
 import LiveSupportPage from "./components/LiveSupportPage";
 import Settings from "./Settings";
+import AssistantPage from "./components/AssistantPage";
 import { SUPPORT_STAGES } from "./lib/constants";
 import TopNav from "./components/TopNav";
 import Logo from "./components/Logo";
@@ -433,6 +434,9 @@ export default function Workspace({ session, profile }) {
       setProductInitialTab("hardware");
       setMainView("product");
       setSelectedId(null);
+    } else if (tabKey === "assistant") {
+      setMainView("assistant");
+      setSelectedId(null);
     } else if (tabKey === "support") {
       setMainView("support");
       setSelectedId(null);
@@ -473,6 +477,15 @@ export default function Workspace({ session, profile }) {
       <div className="app-shell">
         <div className="main">
           {mainView === "trash" && <TrashPanel isAdmin={isAdmin} onChanged={loadClients} />}
+          {mainView === "assistant" && (
+            <AssistantPage
+              session={session}
+              userEmail={userEmail}
+              clients={clients}
+              updateClient={updateClient}
+              onOpenClient={(id) => selectClient(id)}
+            />
+          )}
           {mainView === "settings" && (
             <Settings session={session} profile={profile} embedded onBack={() => setMainView("dashboard")} />
           )}
