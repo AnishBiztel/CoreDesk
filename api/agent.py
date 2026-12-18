@@ -40,6 +40,8 @@ PROVIDER = (os.environ.get("AI_PROVIDER") or ("anthropic" if ANTHROPIC_KEY and n
 # Model names are configuration: quick lookups use the fast model, analysis / strategy / PRDs the reasoning model.
 MODEL = os.environ.get("AI_FAST_MODEL") or os.environ.get("AI_MODEL") or ("claude-sonnet-5-5" if PROVIDER == "anthropic" else "gemini-flash-latest")
 REASONING_MODEL = os.environ.get("AI_REASONING_MODEL") or ("claude-opus-5-5" if PROVIDER == "anthropic" else "gemini-pro-latest")
+# Last resort when the others are overloaded.
+BACKUP_MODEL = os.environ.get("AI_BACKUP_MODEL") or ("claude-haiku-5-5" if PROVIDER == "anthropic" else "gemini-flash-lite-latest")
 MAX_STEPS = 8          # tool-use rounds per request
 HTTP_TIMEOUT = 50
 # Whole-request time budget. Keep it a little under maxDuration in vercel.json.
@@ -803,7 +805,11 @@ def _gemini_schema(s):
 
 
 class ModelUnavailable(RuntimeError):
-    """The chosen model can't be used right now (not found, no access, rate-limited) — try the fast one."""
+    """The chosen model can't be used right now (busy, rate-limited, not found, no access) — retry or try another."""
+
+    def __init__(self, msg, code=None):
+        super().__init__(msg)
+        self.code = code
 
 
 def call_gemini(system, messages, tools, timeout=HTTP_TIMEOUT, model=MODEL):
@@ -818,7 +824,9 @@ def call_gemini(system, messages, tools, timeout=HTTP_TIMEOUT, model=MODEL):
     if code != 200:
         msg = (data or {}).get("error", {}).get("message") if isinstance(data, dict) else None
         print(f"[agent] Gemini {model} {code}: {json.dumps(data)[:2000]}", file=sys.stderr)
-        raise (ModelUnavailable if code in (403, 404, 429) else RuntimeError)(f"Gemini error {code}: {msg or 'request failed'}")
+        if code in BUSY_CODES or code in (403, 404):
+            raise ModelUnavailable(f"Gemini error {code}: {msg or 'request failed'}", code)
+        raise RuntimeError(f"Gemini error {code}: {msg or 'request failed'}")
     cand = (data.get("candidates") or [{}])[0]
     parts = (cand.get("content") or {}).get("parts") or []
     text = "".join(p.get("text", "") for p in parts if "text" in p)
@@ -839,7 +847,9 @@ def call_anthropic(system, messages, tools, timeout=HTTP_TIMEOUT, model=MODEL):
     if code != 200:
         msg = (data or {}).get("error", {}).get("message") if isinstance(data, dict) else None
         print(f"[agent] Claude {model} {code}: {json.dumps(data)[:2000]}", file=sys.stderr)
-        raise (ModelUnavailable if code in (403, 404, 429, 529) else RuntimeError)(f"Claude error {code}: {msg or 'request failed'}")
+        if code in BUSY_CODES or code in (403, 404):
+            raise ModelUnavailable(f"Claude error {code}: {msg or 'request failed'}", code)
+        raise RuntimeError(f"Claude error {code}: {msg or 'request failed'}")
     blocks = data.get("content") or []
     text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
     calls = [{"id": b["id"], "name": b["name"], "args": b.get("input") or {}} for b in blocks if b.get("type") == "tool_use"]
@@ -881,17 +891,10 @@ def run_agent(supa, user_email, history, started=None):
         if left < MIN_AI_WAIT:
             timed_out = True
             break
-        call = call_anthropic if PROVIDER == "anthropic" else call_gemini
         try:
-            try:
-                text, calls, assistant_msg = call(system, messages, tools, timeout=min(left, 240), model=model)
-            except ModelUnavailable as e:
-                if model == MODEL:
-                    raise
-                print(f"[agent] {model} unavailable ({e}); falling back to {MODEL}", file=sys.stderr)
-                model, mode = MODEL, "fast"
-                _drop_thought_signatures(messages)
-                text, calls, assistant_msg = call(system, messages, tools, timeout=max(MIN_AI_WAIT, min(deadline - time.monotonic(), 240)), model=model)
+            text, calls, assistant_msg, model = call_resilient(system, messages, tools, deadline, model)
+            if model != REASONING_MODEL:
+                mode = "fast"
         except Timeout as e:
             print(f"[agent] AI timeout: {e}", file=sys.stderr)
             if not (proposals or steps):
@@ -964,6 +967,35 @@ def run_agent(supa, user_email, history, started=None):
     return {"reply": final_text or "Done.", "proposals": proposals, "steps": steps,
             "sources": src.cited(final_text), "looked_at": len(src.items),
             "mode": mode, "model": model}
+
+
+BUSY_CODES = (429, 500, 502, 503, 504, 529)   # overloaded / rate-limited: worth a retry
+RETRY_PAUSES = (2, 5)                         # seconds before the 2nd and 3rd try on the same model
+
+
+def call_resilient(system, messages, tools, deadline, model):
+    """Call the AI, riding out busy spells: retry the same model, then step down to the fast and backup models.
+    Returns (text, calls, assistant_msg, model_used)."""
+    call = call_anthropic if PROVIDER == "anthropic" else call_gemini
+    chain = list(dict.fromkeys(m for m in (model, MODEL, BACKUP_MODEL) if m))
+    last = None
+    for i, m in enumerate(chain):
+        if i:
+            print(f"[agent] {chain[i - 1]} unavailable ({last}); switching to {m}", file=sys.stderr)
+            _drop_thought_signatures(messages)
+        for attempt in range(len(RETRY_PAUSES) + 1):
+            left = deadline - time.monotonic()
+            if left < MIN_AI_WAIT:
+                raise Timeout("ran out of time while the AI service was busy")
+            try:
+                return (*call(system, messages, tools, timeout=min(left, 240), model=m), m)
+            except ModelUnavailable as e:
+                last = e
+                if e.code not in BUSY_CODES or attempt == len(RETRY_PAUSES):
+                    break  # not a busy error, or retried enough → next model
+                time.sleep(min(RETRY_PAUSES[attempt], max(0, left - MIN_AI_WAIT - 1)))
+    raise RuntimeError(f"The AI service is overloaded right now (tried {', '.join(chain)}). "
+                       f"This is on Google's side and usually clears within a minute — please try again. ({last})")
 
 
 def _drop_thought_signatures(messages):
