@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl } from "../lib/agentApi";
+import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit } from "../lib/agentApi";
 import { uploadFile, logActivity } from "../lib/api";
 import { uid, downloadBlob } from "../lib/helpers";
 import {
-  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon,
+  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon, ChevronDown,
 } from "../lib/icons";
 import { useToast } from "./Toast";
 import AssistantDashboard from "./AssistantDashboard";
 
 const SUGGESTIONS = [
   "Build a dashboard of client activity and updates for the last 30 days.",
+  "What has Ather said about lighting? Quote every mention.",
   "Which clients haven't been contacted in 30 days? Draft check-in emails for each.",
   "Summarise where we are with Stellantis and suggest next steps.",
   "Write a PRD for Ather based on everything in CoreDesk.",
@@ -83,6 +84,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       setMessages((ms) => [...ms, {
         id: uid(), role: "assistant", text: res.reply || "", steps: res.steps || [],
         proposals: (res.proposals || []).map((p) => ({ ...p, id: uid(), state: "pending" })),
+        sources: res.sources || [], lookedAt: res.looked_at || 0, mode: res.mode,
       }]);
     } catch (e) {
       setMessages((ms) => [...ms, { id: uid(), role: "assistant", error: true, code: e.code, text: e.message }]);
@@ -131,7 +133,13 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
         { action: "issue_added", detail: `logged an issue via Assistant: "${text.slice(0, 60)}"` });
     }
     setProposal(msg.id, p.id, { state: "done" });
+    logAssistantAudit({ action: p.type, clientId: c.id, input: a, result: "applied" });
     toast.success?.("Done", p.client_name ? `Updated ${p.client_name}` : undefined);
+  }
+
+  function emailOpened(msg, p) {
+    setProposal(msg.id, p.id, { state: "done" });
+    logAssistantAudit({ action: "draft_email", clientId: p.args?.client_id, input: p.args, result: "opened in Gmail" });
   }
 
   async function saveDocToFiles(msg, p) {
@@ -143,6 +151,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       await uploadFile(c.id, new File([markdownToWordBlob(a.title, a.markdown)], name, { type: "application/msword" }));
       logActivity(c.id, userEmail, "file_uploaded", `saved ${a.kind || "document"} "${a.title}" from Assistant`);
       setProposal(msg.id, p.id, { state: "done" });
+      logAssistantAudit({ action: "write_document", clientId: c.id, input: { title: a.title, kind: a.kind }, result: `saved to Files as ${name}` });
       toast.success?.("Saved to Files", p.client_name || undefined);
     } catch (e) {
       toast.error("Couldn't save the file", e.message);
@@ -193,12 +202,13 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
               </div>
             ) : (
               <div className="as-answer">
-                {m.steps?.length > 0 && (
+                {(m.steps?.length > 0 || m.mode === "reasoning") && (
                   <div className="as-steps">
-                    {m.steps.map((s, i) => <span key={i} className="as-step"><Check size={12} /> {s.label}</span>)}
+                    {m.mode === "reasoning" && <span className="as-step as-step-think"><Sparkle size={12} /> Deep reasoning</span>}
+                    {m.steps?.map((s, i) => <span key={i} className="as-step"><Check size={12} /> {s.label}</span>)}
                   </div>
                 )}
-                {m.text && <div className="as-md" dangerouslySetInnerHTML={{ __html: markdownToHtml(m.text) }} />}
+                {m.text && <CitedAnswer text={m.text} sources={m.sources} lookedAt={m.lookedAt} clientsById={clientsById} onOpenClient={onOpenClient} />}
                 {m.proposals?.map((p) => p.type === "dashboard" ? (
                   <AssistantDashboard
                     key={p.id}
@@ -216,7 +226,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
                     onChange={(args) => setProposal(m.id, p.id, { args: { ...p.args, ...args } })}
                     onApply={() => apply(m, p)}
                     onDismiss={() => setProposal(m.id, p.id, { state: "dismissed" })}
-                    onMarkDone={() => setProposal(m.id, p.id, { state: "done" })}
+                    onMarkDone={() => emailOpened(m, p)}
                     onSaveDoc={() => saveDocToFiles(m, p)}
                   />
                 ))}
@@ -246,6 +256,75 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
         </button>
       </form>
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- citations */
+
+// [S3] / [S1, S4] in the answer become numbered chips; clicking one opens the
+// Sources panel on that source. "(general knowledge)" gets a muted label so
+// facts from CoreDesk and facts from the model's own knowledge look different.
+function citeHtml(html, sources) {
+  const num = Object.fromEntries((sources || []).map((s, i) => [s.id, i + 1]));
+  return html
+    .replace(/\s?\[(S\d+(?:\s*,\s*S\d+)*)\]/g, (_, ids) => {
+      const chips = ids.split(",").map((x) => x.trim()).filter((x) => num[x])
+        .map((x) => `<button type="button" class="as-cite" data-src="${x}" title="Show source ${num[x]}">${num[x]}</button>`);
+      return chips.length ? `<span class="as-cites">${chips.join("")}</span>` : "";
+    })
+    .replace(/\((general knowledge)\)/gi, '<span class="as-prov" title="Not from CoreDesk data — from general industry knowledge">general knowledge</span>');
+}
+
+function CitedAnswer({ text, sources, lookedAt, clientsById, onOpenClient }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(null);
+  const listRef = useRef(null);
+  const html = useMemo(() => citeHtml(markdownToHtml(text), sources), [text, sources]);
+
+  function onClick(e) {
+    const chip = e.target.closest?.(".as-cite");
+    if (!chip) return;
+    setOpen(true);
+    setActive(chip.dataset.src);
+    setTimeout(() => listRef.current?.querySelector(`[data-src="${chip.dataset.src}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 0);
+  }
+
+  return (
+    <>
+      <div className="as-md" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+      {sources?.length > 0 && (
+        <div className="as-sources">
+          <button type="button" className="as-sources-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+            <ChevronDown size={14} style={{ transform: open ? "none" : "rotate(-90deg)" }} />
+            Sources · {sources.length} cited{lookedAt > sources.length ? ` of ${lookedAt} looked at` : ""}
+          </button>
+          {open && (
+            <ol className="as-sources-list" ref={listRef}>
+              {sources.map((s, i) => {
+                const client = s.client_id && clientsById[s.client_id];
+                return (
+                  <li key={s.id} data-src={s.id} className={active === s.id ? "is-active" : ""}>
+                    <span className="as-src-num">{i + 1}</span>
+                    <div className="as-src-body">
+                      <div className="as-src-head">
+                        <span className="as-src-kind">{s.kind}</span>
+                        <span className="as-src-title">{s.title}</span>
+                        {client && (
+                          <button type="button" className="as-src-open" onClick={() => onOpenClient?.(client.id)}>
+                            Open client <ArrowUpRight size={11} />
+                          </button>
+                        )}
+                      </div>
+                      {s.snippet && <div className="as-src-snippet">{s.snippet}</div>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 

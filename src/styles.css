@@ -2342,3 +2342,24 @@ html[data-font="system-bold"] th {
   .ad-head-actions { margin-left: 0; width: 100%; }
   .ad-kpis { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------- Assistant citations & sources ---------- */
+.as-cites { display: inline-flex; gap: 2px; margin-left: 3px; vertical-align: 1px; }
+.as-cite { all: unset; cursor: pointer; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 4px; background: var(--accent-soft); color: var(--accent-ink); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.as-cite:hover, .as-cite:focus-visible { background: var(--accent); color: #fff; }
+.as-prov { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px dashed var(--line-bright); color: var(--muted); font-size: 11px; line-height: 16px; vertical-align: 1px; }
+.as-step-think { color: var(--violet); border-color: var(--violet-soft); }
+.as-sources { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.as-sources-toggle { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px 12px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.as-sources-toggle:hover { color: var(--ink); }
+.as-sources-list { list-style: none; margin: 0; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; max-height: 340px; overflow-y: auto; }
+.as-sources-list li { display: flex; gap: 8px; padding: 6px 6px; border-radius: 4px; }
+.as-sources-list li.is-active { background: var(--accent-soft); }
+.as-src-num { flex: none; min-width: 18px; height: 18px; border-radius: 4px; background: var(--panel-3); color: var(--ink); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.as-src-body { min-width: 0; flex: 1; }
+.as-src-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.as-src-kind { color: var(--muted); font-size: 11px; padding: 0 5px; border: 1px solid var(--line-bright); border-radius: 4px; }
+.as-src-title { color: var(--ink); font-weight: 600; }
+.as-src-open { all: unset; cursor: pointer; margin-left: auto; font-size: 11px; color: var(--accent-ink); display: inline-flex; align-items: center; gap: 2px; }
+.as-src-open:hover { text-decoration: underline; }
+.as-src-snippet { margin-top: 2px; font-size: 12px; color: var(--muted); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

@@ -27,6 +27,26 @@ export async function askAgent(messages) {
   return body; // { reply, proposals, steps }
 }
 
+// Audit trail for actions approved from Assistant cards (table: assistant_audit,
+// created by supabase-assistant.sql). Best-effort — never blocks the action itself.
+export async function logAssistantAudit({ action, clientId, input, result }) {
+  try {
+    const { data } = await supabase.auth.getUser();
+    const user = data?.user;
+    const { error } = await supabase.from("assistant_audit").insert({
+      user_id: user?.id,
+      user_email: user?.email || "",
+      action,
+      client_id: clientId || null,
+      input: input || {},
+      result: result || "ok",
+    });
+    if (error) console.warn("assistant audit log failed", error.message);
+  } catch (e) {
+    console.warn("assistant audit log failed", e);
+  }
+}
+
 /* ---------- tiny, safe Markdown → HTML (escape first, then format) ---------- */
 
 function esc(s) {
