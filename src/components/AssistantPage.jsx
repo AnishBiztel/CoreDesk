@@ -3,7 +3,7 @@ import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssis
 import { uploadFile, logActivity } from "../lib/api";
 import { uid, downloadBlob } from "../lib/helpers";
 import {
-  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon, ChevronDown, Cpu, FileText,
+  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon, ChevronDown, Cpu, FileText, Attach,
 } from "../lib/icons";
 import { useToast } from "./Toast";
 import AssistantDashboard from "./AssistantDashboard";
@@ -68,6 +68,8 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
   const [progress, setProgress] = useState({ status: "", steps: [], since: 0 });
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
+  const fileRef = useRef(null);
+  const [attach, setAttach] = useState(null); // { file, clientId } waiting to go out with the next message
   const clientsById = useMemo(() => Object.fromEntries((clients || []).map((c) => [c.id, c])), [clients]);
 
   useEffect(() => {
@@ -86,9 +88,38 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, busy]);
 
+  function pickFile(file) {
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) { toast.error("File too large", "Files over 15 MB can't be read."); return; }
+    // Guess the client from the message box or the last client the chat opened; the user can change it.
+    const typed = input.toLowerCase();
+    const guess = (clients || []).find((c) => c.name && typed.includes(c.name.toLowerCase()));
+    setAttach({ file, clientId: guess?.id || attach?.clientId || "" });
+    setTimeout(() => inputRef.current?.focus(), 0);
+  }
+
   async function send(text) {
-    const q = (text ?? input).trim();
-    if (!q || busy) return;
+    let q = (text ?? input).trim();
+    if (busy || (!q && !attach)) return;
+    if (attach) {
+      if (!attach.clientId) { toast.error("Choose a client", "Pick which client this file belongs to."); return; }
+      const c = clientsById[attach.clientId];
+      const label = (c?.name || "client") + (c?.department_name ? ` · ${c.department_name}` : "");
+      setBusy(true);
+      setProgress({ status: `Uploading ${attach.file.name}…`, steps: [], since: Date.now() });
+      try {
+        await uploadFile(attach.clientId, attach.file);
+        logActivity(attach.clientId, userEmail, "file_uploaded", `attached a file (${attach.file.name})`).catch(() => {});
+        syncKnowledge({ clientId: attach.clientId }).catch(() => {}); // index it for later searches
+      } catch (e) {
+        setBusy(false);
+        toast.error("Upload failed", e.message || String(e));
+        return;
+      }
+      setBusy(false);
+      q = `[Attached file: ${attach.file.name} — client: ${label}]\n${q || "Summarise this file."}`;
+      setAttach(null);
+    }
     const userMsg = { id: uid(), role: "user", text: q };
     const next = [...messages, userMsg];
     setMessages(next);
@@ -290,16 +321,39 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
         )}
       </div>
 
+      {attach && (
+        <div className="as-attach">
+          <FileText size={15} />
+          <span className="as-attach-name" title={attach.file.name}>{attach.file.name}</span>
+          <label>
+            Save to client
+            <select className="input" value={attach.clientId} onChange={(e) => setAttach((a) => ({ ...a, clientId: e.target.value }))}>
+              <option value="">Choose…</option>
+              {[...(clients || [])].sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((c) => (
+                <option key={c.id} value={c.id}>{c.name || "Untitled"}{c.department_name ? ` · ${c.department_name}` : ""}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="btn btn-ghost" onClick={() => setAttach(null)} aria-label="Remove file"><X size={14} /></button>
+        </div>
+      )}
       <form className="as-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <input ref={fileRef} type="file" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+        <button type="button" className="btn as-attach-btn" onClick={() => fileRef.current?.click()} disabled={busy}
+          aria-label="Attach a file" title="Attach a file (PDF, Word, Excel, PowerPoint, photo)">
+          <Attach size={18} />
+        </button>
         <textarea
           ref={inputRef}
           rows={1}
           value={input}
           aria-label="Message the assistant"
+          placeholder={attach ? "What should I do with this file? (Enter = summarise)" : undefined}
           onChange={(e) => setInput(e.target.value)}
+          onPaste={(e) => { const f = e.clipboardData?.files?.[0]; if (f) { e.preventDefault(); pickFile(f); } }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
         />
-        <button type="submit" className="btn btn-primary" disabled={busy || !input.trim()} aria-label="Send">
+        <button type="submit" className="btn btn-primary" disabled={busy || (!input.trim() && !attach)} aria-label="Send">
           <Send size={16} />
         </button>
       </form>

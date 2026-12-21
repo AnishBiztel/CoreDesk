@@ -500,6 +500,18 @@ READ_TOOLS = [
         },
     },
     {
+        "name": "read_file",
+        "description": "Read the FULL text of one file uploaded to a client (PDF report, Word, PowerPoint, Excel, photo). Use it whenever the user names a file or asks to summarise, review or pull details from a specific document — search_coredesk only returns short snippets. Give the file name or part of it; add the client if known. If several files match it returns the list so you can pick or ask.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "file_name": {"type": "string", "description": "File name or part of it, e.g. 'Support_Doc-AiSupervisor.pdf' or 'site report'"},
+                "client": {"type": "string", "description": "Optional client or department name"},
+            },
+            "required": ["file_name"],
+        },
+    },
+    {
         "name": "list_vendors",
         "description": "Hardware / BOM components with their vendor notes, model, price, lead time, stock and linked client. Use to find a vendor or component.",
         "parameters": {
@@ -761,7 +773,93 @@ def deep_search(data, query, kinds_lower, kinds, ids):
     return data.corpus().search(query, kinds_lower, ids)
 
 
+FILE_READ_LIMIT = 60000  # characters of one file handed to the AI (~15k tokens)
+
+
+def _name_key(s):
+    return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
+
+
+def _join_chunks(chunks):
+    """Stitch stored chunks back into one text, dropping the overlap each chunk repeats from the previous one."""
+    out = ""
+    for c in chunks:
+        if not out:
+            out = c
+            continue
+        # chunk_text starts each chunk with "<tail of previous chunk> … <new text>"
+        i = c.find(" … ")
+        out += "\n\n" + (c[i + 3:] if i >= 0 and out.endswith(c[:i]) else c)
+    return out
+
+
+def _file_matches(want, files):
+    """files: [(client_id, stored_name, size)] → those whose shown name fits `want`."""
+    base = re.sub(r"\.[a-z0-9]{2,5}$", "", (want or "").strip().lower())
+    key, words = _name_key(base), re.findall(r"[a-z0-9]+", base)
+    if not key:
+        return []
+    shown = [(f, re.sub(r"^\d{10,}-", "", f[1])) for f in files]
+    exact = [f for f, s in shown if _name_key(re.sub(r"\.[a-z0-9]{2,5}$", "", s.lower())) == key]
+    if exact:
+        return exact
+    return [f for f, s in shown if key in _name_key(s) or all(w in _name_key(s) for w in words)]
+
+
+def read_file(data, args, src):
+    ids = None
+    if args.get("client"):
+        found = data.find(name=args["client"])
+        if not found:
+            return {"error": f"No client matches '{args['client']}'. Use list_clients to see names."}
+        ids = {c["id"] for c in found}
+    labels = {c["id"]: data.label(c) for c in data.clients()}
+    k = data.kb() or make_kb(data.s)
+    if not k:  # no Gemini key: fall back to whatever the word search could read
+        want = _name_key(re.sub(r"\.[a-z0-9]{2,5}$", "", (args.get("file_name") or "").lower()))
+        docs = [d for d in data.corpus().docs if d["kind"] == "File" and want and want in _name_key(d["title"])
+                and (not ids or d["client_id"] in ids)]
+        if not docs:
+            return {"error": "No file with that name was found."}
+        text = "\n\n".join(d["text"] for d in docs)[:FILE_READ_LIMIT]
+        d = docs[0]
+        return {"file": d["title"], "client": d["client"], "source": src.add("File", d["title"], d["client_id"], d["client"], text[:600]), "text": text}
+
+    files = k.list_files([cid for cid in labels if not ids or cid in ids])
+    hits = _file_matches(args.get("file_name"), files)
+    if not hits:
+        names = sorted({labels.get(cid, "") + " · " + re.sub(r"^\d{10,}-", "", n) for cid, n, _ in files})
+        return {"error": f"No file matches '{args.get('file_name')}'.", "files_available": names[:60]}
+    if len(hits) > 1:
+        return {"note": "Several files match — pick one and call read_file again with its full name (and client), or ask the user.",
+                "matches": [{"file": re.sub(r"^\d{10,}-", "", n), "client": labels.get(cid, "")} for cid, n, _ in hits[:20]]}
+
+    cid, name, size = hits[0]
+    s = k.file_source(cid, labels.get(cid, ""), name, size)
+    text, how = "", "knowledge base"
+    try:
+        rows = k._rest("GET", f"knowledge_chunks?source_ref=eq.{urllib.parse.quote(s['ref'], safe='')}&select=chunk_index,content&order=chunk_index", prefer=None)
+        text = _join_chunks([r["content"] for r in rows or []])
+    except Exception as e:
+        print(f"[agent] stored file text unavailable: {e}", file=sys.stderr)
+    if not text:
+        how = "read just now"
+        try:
+            text = k.extract(s)
+        except Exception as e:
+            return {"error": f"Couldn't read '{s['name']}': {e}"}
+    if not text:
+        return {"error": f"'{s['name']}' has no readable text."}
+    cut = len(text) > FILE_READ_LIMIT
+    text = text[:FILE_READ_LIMIT]
+    return {"file": s["name"], "client": labels.get(cid, ""), "read_from": how,
+            "source": src.add("File", s["title"], cid, labels.get(cid, ""), text[:600]),
+            "text": text, **({"note": f"Only the first {FILE_READ_LIMIT} characters are included."} if cut else {})}
+
+
 def run_read_tool(data, name, args, src):
+    if name == "read_file":
+        return read_file(data, args, src)
     if name == "search_coredesk":
         ids = None
         if args.get("client"):
@@ -953,6 +1051,7 @@ How to work:
 - Speed matters: request ALL the lookups you need in the same turn (several tool calls at once — e.g. get_client plus 2 searches), not one per turn. Most questions need one round of lookups, then the answer.
 - Look things up with the read tools before answering; don't guess client facts. Use IDs returned by tools.
 - For anything detailed (what was said, requirements, history, a briefing, a PRD) use search_coredesk as well as get_client — it reads notes, comments, support details and uploaded files. Try 2-3 different keyword searches if needed.
+- Files: a message starting "[Attached file: NAME — client: X]" means the user just uploaded NAME to client X — call read_file with that name and client first. Likewise when the user names a file, pastes a file name, or asks to summarise / review / pull details from a document or report, call read_file (full text) — not just search_coredesk. If it lists several matches, pick the obvious one or ask. Cite the file's source id.
 - To act, use the action tools (draft_email, update_client, update_gathering, add_issue, write_document). They are only PROPOSALS shown to the user as cards with Approve buttons — never say something was sent, saved or changed; say it's ready for review.
 - One email per recipient. Sign emails as the user (name from their email, e.g. "Anish") with "BIZTEL AI". Keep emails clear, warm and specific to the client's real situation.
 - PRDs: use write_document with sections — Overview, Problem statement, Goals & success metrics, Users & stakeholders, Current process, Requirements (functional / non-functional), Scope (in / out), Solution approach, Hardware & integration, Acceptance criteria, Risks & mitigations, Milestones & timeline, Open questions. Fill from CoreDesk data and mark unknowns as [TBD — ask client].
@@ -1265,6 +1364,8 @@ def _step_label(name, args, data):
         return f"Built a dashboard ({args.get('days') or 30} days)"
     if name == "search_coredesk":
         return f"Searched {args.get('client') or 'CoreDesk'} for '{args.get('query') or ''}'"
+    if name == "read_file":
+        return f"Read file '{args.get('file_name') or ''}'"
     return {
         "draft_email": "Drafted an email",
         "update_client": "Prepared a client update",
