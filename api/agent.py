@@ -118,14 +118,18 @@ class Supa:
 
     def user(self):
         """The signed-in user, or None if the token is invalid/expired. Retries once if Supabase auth is slow or busy."""
+        self.auth_problem = "no token" if not self.h.get("Authorization", "").strip()[7:] else ""
         for attempt in range(2):
             try:
                 code, data = _http("GET", f"{SUPABASE_URL}/auth/v1/user", self.h, timeout=10)
             except Exception as e:
                 code, data = 0, None
+                self.auth_problem = f"login check failed: {e}"
                 print(f"[agent] auth check failed: {e}", file=sys.stderr)
             if code == 200 and isinstance(data, dict) and data.get("id"):
                 return data
+            msg = (data.get("msg") or data.get("message") or data.get("error_description") or data.get("error")) if isinstance(data, dict) else ""
+            self.auth_problem = f"Supabase said {code}: {msg or 'no reason given'}"
             if code in (401, 403):
                 print(f"[agent] auth rejected ({code}): {(data or {}).get('msg') if isinstance(data, dict) else ''}", file=sys.stderr)
                 return None
@@ -1427,8 +1431,9 @@ class handler(BaseHTTPRequestHandler):
             supa = Supa(token)
             user = supa.user() if token else None
             if not user:
-                print(f"[agent] auth failed (token present: {bool(token)})", file=sys.stderr)
-                return self._send(401, {"error": "unauthorized", "message": "Please sign in again."})
+                why = getattr(supa, "auth_problem", "") or ("no token sent" if not token else "")
+                print(f"[agent] auth failed (token present: {bool(token)}): {why}", file=sys.stderr)
+                return self._send(401, {"error": "unauthorized", "message": f"Please sign in again. ({why})" if why else "Please sign in again."})
 
             length = int(self.headers.get("Content-Length") or 0)
             if length > 4_400_000:
