@@ -118,8 +118,14 @@ export function markdownToHtml(md) {
       rows.map((r) => "<tr>" + cells(r).map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>").join("") + "</tbody></table>");
     table = null;
   };
+  let code = null; // lines inside a ``` block
   for (const raw of lines) {
     const line = raw.trimEnd();
+    if (/^\s*```/.test(line)) {
+      if (code) { out.push(`<pre>${code.map(esc).join("\n")}</pre>`); code = null; } else { closeList(); closeTable(); code = []; }
+      continue;
+    }
+    if (code) { code.push(raw); continue; }
     if (/^\s*\|.*\|\s*$/.test(line)) { closeList(); (table = table || []).push(line); continue; }
     closeTable();
     let m;
@@ -130,6 +136,7 @@ export function markdownToHtml(md) {
     closeList();
     if (line.trim()) out.push(`<p>${inline(line)}</p>`);
   }
+  if (code) out.push(`<pre>${code.map(esc).join("\n")}</pre>`);
   closeList();
   closeTable();
   return out.join("\n");
@@ -139,7 +146,7 @@ export function markdownToHtml(md) {
 export function markdownToWordBlob(title, md) {
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.4}h1{font-size:20pt}h2{font-size:15pt;margin-top:18pt}h3{font-size:12.5pt}
-table{border-collapse:collapse}td,th{border:1px solid #999;padding:4pt 6pt;vertical-align:top}th{background:#eee}</style></head>
+table{border-collapse:collapse}td,th{border:1px solid #999;padding:4pt 6pt;vertical-align:top}th{background:#eee}pre{font-family:Consolas,monospace;font-size:9pt;background:#f4f4f4;padding:6pt;white-space:pre-wrap}</style></head>
 <body>${markdownToHtml(md)}</body></html>`;
   return new Blob(["\ufeff", html], { type: "application/msword" });
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { listSolutionSections, markdownToWordBlob } from "../lib/agentApi";
 import { downloadBlob } from "../lib/helpers";
 import { AlertTriangle, ChevronDown, DocumentArrowDown, Sparkle } from "../lib/icons";
+import { ArchitectureView, DiagramDownloads, archToMarkdown } from "./ArchitectureView";
 
 // The Solution file: Problem spec now; Architecture, BOM and Quotes in later stages.
 // Shared by the Assistant's "Lock spec" card and the client's Solution tab.
@@ -182,7 +183,7 @@ export function specToMarkdown(spec, calc, meta = "") {
 
 const SECTIONS = [
   { key: "problem", label: "Problem spec" },
-  { key: "architecture", label: "Architecture", later: true },
+  { key: "architecture", label: "Architecture" },
   { key: "bom", label: "BOM", later: true },
   { key: "quotes", label: "Quotes", later: true },
 ];
@@ -190,6 +191,7 @@ const SECTIONS = [
 export default function SolutionPanel({ clientId, clientName, onAskAssistant }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
+  const [tab, setTab] = useState("problem");
   const [version, setVersion] = useState(null);
 
   useEffect(() => {
@@ -201,8 +203,13 @@ export default function SolutionPanel({ clientId, clientName, onAskAssistant }) 
     return () => { live = false; };
   }, [clientId]);
 
-  const problem = useMemo(() => (rows || []).filter((r) => r.section === "problem"), [rows]);
-  const shown = problem.find((r) => r.version === version) || problem[0];
+  const bySection = useMemo(() => {
+    const out = {};
+    (rows || []).forEach((r) => { (out[r.section] ||= []).push(r); });
+    return out;
+  }, [rows]);
+  const list = bySection[tab] || [];
+  const shown = list.find((r) => r.version === version) || list[0];
 
   if (error) {
     return (
@@ -215,26 +222,40 @@ export default function SolutionPanel({ clientId, clientName, onAskAssistant }) 
   }
   if (!rows) return <div className="sf-empty">Loading…</div>;
 
-  const ask = `Write the problem spec for ${clientName || "this client"}`;
+  const who = clientName || "this client";
+  const isArch = tab === "architecture";
+  const label = isArch ? "Architecture" : "Problem spec";
   const meta = shown ? `Version ${shown.version} · locked by ${shown.created_by_email || "—"} on ${new Date(shown.created_at).toLocaleDateString()}` : "";
+  const title = shown?.data?.title || label;
+  const fileBase = title.replace(/[^\w\- ]+/g, "").trim() || label;
 
   return (
     <div className="sf-panel">
-      <div className="sf-steps">
-        {SECTIONS.map((s) => (
-          <span key={s.key} className={"sf-step" + (s.key === "problem" && shown ? " is-done" : "") + (s.later ? " is-later" : "")}>
-            {s.label}{s.later ? " · coming" : shown && s.key === "problem" ? ` · v${shown.version}` : ""}
-          </span>
-        ))}
+      <div className="sf-steps" role="tablist">
+        {SECTIONS.map((s) => {
+          const latest = (bySection[s.key] || [])[0];
+          return (
+            <button key={s.key} type="button" role="tab" aria-selected={tab === s.key} disabled={s.later}
+              className={"sf-step" + (latest ? " is-done" : "") + (s.later ? " is-later" : "") + (tab === s.key ? " is-active" : "")}
+              onClick={() => { setTab(s.key); setVersion(null); }}>
+              {s.label}{s.later ? " · coming" : latest ? ` · v${latest.version}` : ""}
+            </button>
+          );
+        })}
       </div>
 
       {!shown ? (
         <div className="sf-empty">
-          <div>No Problem spec locked yet.</div>
-          <div className="sf-empty-sub">The Assistant drafts it from everything in CoreDesk, works out the camera and lens numbers, and you lock it.</div>
+          <div>No {label} locked yet.</div>
+          <div className="sf-empty-sub">{isArch
+            ? "The Assistant designs the system from the locked Problem spec — cameras, lighting, triggers, the AI computer and the OK/NG path — checks the bandwidth, and draws the diagram for you to lock."
+            : "The Assistant drafts it from everything in CoreDesk, works out the camera and lens numbers, and you lock it."}</div>
+          {isArch && !(bySection.problem || []).length && <div className="sf-empty-sub">Tip: lock the Problem spec first, so the design is checked against it.</div>}
           {onAskAssistant && (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => onAskAssistant(ask)}>
-              <Sparkle size={14} /> Ask the Assistant to draft it
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => onAskAssistant(isArch
+              ? `Design the system architecture for ${who}`
+              : `Write the problem spec for ${who}`)}>
+              <Sparkle size={14} /> Ask the Assistant to {isArch ? "design it" : "draft it"}
             </button>
           )}
         </div>
@@ -242,26 +263,26 @@ export default function SolutionPanel({ clientId, clientName, onAskAssistant }) 
         <>
           <div className="sf-bar">
             <span className="sf-meta">{meta}</span>
-            {problem.length > 1 && (
+            {list.length > 1 && (
               <select className="input sf-version" value={shown.version} onChange={(e) => setVersion(Number(e.target.value))} aria-label="Version">
-                {problem.map((r) => <option key={r.id} value={r.version}>v{r.version} · {new Date(r.created_at).toLocaleDateString()}</option>)}
+                {list.map((r) => <option key={r.id} value={r.version}>v{r.version} · {new Date(r.created_at).toLocaleDateString()}</option>)}
               </select>
             )}
             <button type="button" className="btn btn-sm" onClick={() => downloadBlob(
-              markdownToWordBlob(shown.data?.title || "Problem spec", specToMarkdown(shown.data, shown.calc, meta)),
-              `${(shown.data?.title || "Problem spec").replace(/[^\w\- ]+/g, "").trim() || "Problem spec"} v${shown.version}.doc`,
-              "application/msword",
+              markdownToWordBlob(title, isArch ? archToMarkdown(shown.data, shown.calc, meta) : specToMarkdown(shown.data, shown.calc, meta)),
+              `${fileBase} v${shown.version}.doc`, "application/msword",
             )}>
               <DocumentArrowDown size={14} /> Download Word
             </button>
+            {isArch && <DiagramDownloads arch={shown.data} checks={shown.calc} name={`${fileBase} v${shown.version}`} />}
             {onAskAssistant && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAskAssistant(`Update the problem spec for ${clientName || "this client"}: `)}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAskAssistant(`Update the ${label.toLowerCase()} for ${who}: `)}>
                 <Sparkle size={14} /> Update with Assistant
               </button>
             )}
           </div>
           {shown.note && <div className="sf-note">{shown.note}</div>}
-          <SpecView spec={shown.data} calc={shown.calc} />
+          {isArch ? <ArchitectureView arch={shown.data} checks={shown.calc} /> : <SpecView spec={shown.data} calc={shown.calc} />}
         </>
       )}
     </div>

@@ -425,7 +425,7 @@ SPEC_TOOL = {
 
 SOLUTION_READ_TOOL = {
     "name": "get_solution_file",
-    "description": "Read a client's Solution file: the latest locked version of each section (Problem spec now; Architecture, "
+    "description": "Read a client's Solution file: the latest locked version of each section (Problem spec, Architecture; "
                    "BOM and Quotes later). Use before drafting or changing a spec, and for questions about the agreed requirements.",
     "parameters": {
         "type": "object",

@@ -8,10 +8,12 @@ import {
 import { useToast } from "./Toast";
 import AssistantDashboard from "./AssistantDashboard";
 import { SpecView, CalcTable, specToMarkdown } from "./SolutionSpec";
+import { ArchitectureView, DiagramDownloads, archToMarkdown } from "./ArchitectureView";
 
 const SUGGESTIONS = [
   "Build a dashboard of client activity and updates for the last 30 days.",
   "Write the problem spec for Ather, with camera and lens numbers.",
+  "Design the system architecture for Ather from its locked spec.",
   "Camera for a 300 × 200 mm part, 0.2 mm scratches, line at 15 m/min?",
   "What has Ather said about lighting? Quote every mention.",
   "Which clients haven't been contacted in 30 days? Draft check-in emails for each.",
@@ -52,6 +54,11 @@ function historyText(m) {
   const notes = m.proposals.map((p) => {
     if (p.type === "dashboard") return `dashboard "${p.args.title}" — shown`;
     if (p.type === "calculation") return `vision calculation table — shown (${JSON.stringify(p.data?.summary || {})})`;
+    if (p.type === "architecture") {
+      const warns = (p.calc?.checks || []).filter((c) => c.level === "warn").map((c) => c.text);
+      return `architecture "${p.args.title}"${p.client_name ? ` for ${p.client_name}` : ""} — ${p.state === "done" ? `locked as v${p.version}` : p.state === "dismissed" ? "dismissed" : "awaiting Lock architecture"}` +
+        ` (${(p.args.components || []).length} components${warns.length ? `; warnings: ${warns.join(" | ")}` : ""})`;
+    }
     if (p.type === "problem_spec") {
       return `problem spec "${p.args.title}"${p.client_name ? ` for ${p.client_name}` : ""} — ${p.state === "done" ? `locked as v${p.version}` : p.state === "dismissed" ? "dismissed" : "awaiting Lock spec"}`;
     }
@@ -229,22 +236,24 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
     }
   }
 
-  // Spec lock: saves the Problem spec as a new version of the client's Solution file.
+  // Lock: saves the Problem spec / Architecture as a new version of the client's Solution file.
   async function lockSpec(msg, p) {
     const a = p.args || {};
     const c = clientsById[a.client_id];
     if (!c) return toast.error("Client not found", "It may have been deleted or renamed.");
+    const isArch = p.type === "architecture";
+    const label = isArch ? "Architecture" : "Problem spec";
     setProposal(msg.id, p.id, { locking: true });
     try {
-      const row = await lockSolutionSection({ clientId: c.id, section: "problem", data: a, calc: p.calc });
+      const row = await lockSolutionSection({ clientId: c.id, section: isArch ? "architecture" : "problem", data: a, calc: p.calc });
       setProposal(msg.id, p.id, { state: "done", locking: false, version: row.version });
-      logActivity(c.id, userEmail, "solution_locked", `locked Problem spec v${row.version} "${a.title}" via Assistant`);
-      logAssistantAudit({ action: "lock_problem_spec", clientId: c.id, input: { title: a.title, version: row.version }, result: `locked v${row.version}` });
-      toast.success?.(`Spec locked · v${row.version}`, p.client_name || undefined);
+      logActivity(c.id, userEmail, "solution_locked", `locked ${label} v${row.version} "${a.title}" via Assistant`);
+      logAssistantAudit({ action: isArch ? "lock_architecture" : "lock_problem_spec", clientId: c.id, input: { title: a.title, version: row.version }, result: `locked v${row.version}` });
+      toast.success?.(`${label} locked · v${row.version}`, p.client_name || undefined);
       syncKnowledge({ clientId: c.id }).catch(() => {});
     } catch (e) {
       setProposal(msg.id, p.id, { locking: false });
-      toast.error("Couldn't lock the spec", e.message);
+      toast.error(`Couldn't lock the ${label.toLowerCase()}`, e.message);
     }
   }
 
@@ -562,6 +571,34 @@ function ProposalCard({ p, client, onOpenClient, onChange, onApply, onDismiss, o
         title={"Vision calculation" + (s.camera ? ` · ${s.camera}` : "")}
         actions={<button type="button" className="btn btn-ghost btn-sm" onClick={onDismiss}>Hide</button>}>
         <CalcTable calc={p.data} />
+      </CardShell>
+    );
+  }
+
+  if (p.type === "architecture") {
+    const fileBase = (a.title || "Architecture").replace(/[^\w\- ]+/g, "").trim() || "Architecture";
+    return (
+      <CardShell p={p} client={client} onOpenClient={onOpenClient} icon={<Cpu size={16} />}
+        title={`Architecture${p.state === "done" ? ` · locked v${p.version}` : " · draft"}`}
+        actions={<>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onLock} disabled={p.locking || !client}
+            title={client ? "Save as a new locked version of this client's Solution file" : "Client not found"}>
+            <Check size={14} /> {p.locking ? "Locking…" : "Lock architecture"}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => downloadBlob(markdownToWordBlob(a.title, archToMarkdown(a, p.calc, "Draft — not locked")), fileBase + ".doc", "application/msword")}>
+            <DocumentArrowDown size={14} /> Word
+          </button>
+          <DiagramDownloads arch={a} checks={p.calc} />
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onDismiss}>Dismiss</button>
+        </>}>
+        {p.state === "pending" && <div className="as-reason">Check the diagram and the warnings, then lock it. To change something, tell the Assistant (e.g. "use USB3 cameras" or "add a reject pusher") and it redraws.</div>}
+        {p.state === "done" && client && (
+          <div className="as-reason">
+            Saved to the client's Solution file.{" "}
+            <button type="button" className="as-link" onClick={() => onOpenClient?.(client.id, "solution")}>Open the Solution tab <ArrowUpRight size={11} /></button>
+          </div>
+        )}
+        <ArchitectureView arch={a} checks={p.calc} />
       </CardShell>
     );
   }
