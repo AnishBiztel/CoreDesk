@@ -25,12 +25,13 @@ EMBED_DIM = 768
 CHUNK_SIZE = 1500          # characters per chunk (~350 tokens)
 CHUNK_OVERLAP = 200        # carried into the next chunk so nothing is cut in half
 MAX_CHUNKS_PER_SOURCE = 400
-EXTRACTOR_VERSION = "1"    # bump to re-read every file after improving extraction
+EXTRACTOR_VERSION = "2"  # 2: Excel keeps cell values and formulas    # bump to re-read every file after improving extraction
 
 OFFICE_EXT = (".docx", ".pptx", ".xlsx", ".txt", ".md", ".csv", ".json", ".html", ".htm", ".doc")
 PDF_EXT = (".pdf",)
 IMAGE_EXT = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 MAX_BYTES = {"office": 15_000_000, "pdf": 15_000_000, "image": 8_000_000}
+LIBRARY_BUCKET = "knowledge-library"  # team reference documents (Settings → Knowledge library)
 
 PDF_PROMPT = ("Extract ALL the text of this document in reading order, as Markdown. Keep headings, lists and tables "
               "(as Markdown tables). For each chart, drawing or photo write one line: [Figure: what it shows, with any "
@@ -260,6 +261,36 @@ class KnowledgeBase:
                         out.append((cid, name, (f.get("metadata") or {}).get("size") or 0))
         return out
 
+    def list_library(self):
+        """[(path, size)] of every file in the team library (one folder level deep)."""
+        def ls(prefix):
+            code, listed = self.http("POST", f"{self.url}/storage/v1/object/list/{LIBRARY_BUCKET}", self.s.h,
+                                     {"prefix": prefix, "limit": 1000, "offset": 0, "sortBy": {"column": "name", "order": "asc"}}, timeout=15)
+            if code != 200 or not isinstance(listed, list):
+                # Unknown is not empty: never let a failed listing wipe the library from the index.
+                raise RuntimeError(f"Team library unavailable ({code})")
+            return listed
+        out, folders = [], []
+        for f in ls(""):
+            name = f.get("name") or ""
+            if not name or name.startswith("."):
+                continue
+            if f.get("id"):
+                out.append((name, (f.get("metadata") or {}).get("size") or 0))
+            else:
+                folders.append(name)
+        for d in folders[:50]:
+            out += [(f"{d}/{f['name']}", (f.get("metadata") or {}).get("size") or 0)
+                    for f in ls(d + "/") if f.get("id") and not (f.get("name") or "").startswith(".")]
+        return out
+
+    def library_source(self, path, size):
+        shown = re.sub(r"^\d{10,}-", "", path.split("/")[-1])
+        folder = path.rsplit("/", 1)[0] + " / " if "/" in path else ""
+        return {"ref": f"lib:{path}", "client_id": None, "kind": "Library", "title": f"Team library · {folder}{shown}",
+                "path": path, "bucket": LIBRARY_BUCKET, "name": shown, "size": size,
+                "hash": text_hash("lib", path, size, EXTRACTOR_VERSION)}
+
     def file_source(self, cid, label, name, size):
         shown = re.sub(r"^\d{10,}-", "", name)
         path = f"{cid}/{name}"
@@ -273,7 +304,7 @@ class KnowledgeBase:
             return f"File name: {src['name']} (this file type isn't read)"
         if src["size"] and src["size"] > MAX_BYTES[cat]:
             return f"File name: {src['name']} (too large to read: {src['size'] // 1_000_000} MB)"
-        raw = self.http_raw(f"{self.url}/storage/v1/object/authenticated/client-files/{urllib.parse.quote(src['path'])}",
+        raw = self.http_raw(f"{self.url}/storage/v1/object/authenticated/{src.get('bucket') or 'client-files'}/{urllib.parse.quote(src['path'])}",
                             self.s.h, timeout=60, max_bytes=MAX_BYTES[cat])
         if raw is None:
             raise RuntimeError("Couldn't download the file")
@@ -308,17 +339,27 @@ class KnowledgeBase:
             "chunks": 0, "status": "error", "error": str(err)[:300], "indexed_by_email": email,
             "indexed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, prefer="resolution=merge-duplicates,return=minimal")
 
-    def sync(self, clients, label, email, deadline, retry_errors=False, scope_client=None):
-        """Bring the index up to date for these clients. Stops at the deadline; call again to continue."""
+    def sync(self, clients, label, email, deadline, retry_errors=False, scope_client=None, library_only=False):
+        """Bring the index up to date for these clients (and the team library on a full sync, or only the
+        library when library_only). Stops at the deadline; call again to continue."""
+        if library_only:
+            clients = []
         ids = [c["id"] for c in clients]
         id_filter = f"&client_id=eq.{scope_client}" if scope_client else ""
-        with ThreadPoolExecutor(max_workers=5) as pool:
-            f_support = pool.submit(self.s.select, "live_support_actions", f"select=client_id,title,status,details,created_at{id_filter}&order=created_at.desc&limit=3000")
-            f_comments = pool.submit(self.s.select, "comments", f"select=client_id,user_email,body,created_at{id_filter}&order=created_at.asc&limit=5000")
-            f_solution = pool.submit(self.s.select, "solution_sections", f"select=client_id,section,version,data{id_filter}&section=eq.problem&order=version.desc&limit=2000")
-            f_files = pool.submit(self.list_files, ids)
-            f_have = pool.submit(self.s.select, "knowledge_sources", f"select=ref,hash,status,kind,client_id{id_filter}&limit=20000")
+        none = lambda: []  # noqa: E731
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            sel = lambda *a: pool.submit(self.s.select, *a) if ids else pool.submit(none)  # noqa: E731
+            f_support = sel("live_support_actions", f"select=client_id,title,status,details,created_at{id_filter}&order=created_at.desc&limit=3000")
+            f_comments = sel("comments", f"select=client_id,user_email,body,created_at{id_filter}&order=created_at.asc&limit=5000")
+            f_solution = sel("solution_sections", f"select=client_id,section,version,data{id_filter}&section=eq.problem&order=version.desc&limit=2000")
+            f_files = pool.submit(self.list_files, ids) if ids else pool.submit(none)
+            f_lib = pool.submit(_safe, self.list_library) if (library_only or not scope_client) else pool.submit(lambda: ([], None))
+            have_filter = "&kind=eq.Library" if library_only else id_filter
+            f_have = pool.submit(self.s.select, "knowledge_sources", f"select=ref,hash,status,kind,client_id{have_filter}&limit=20000")
             support, comments, solution, files, have = (f.result() for f in (f_support, f_comments, f_solution, f_files, f_have))
+            library, lib_err = f_lib.result()
+        if lib_err is not None:  # library bucket missing or unreadable: leave its index entries alone
+            have = [h for h in have if h.get("kind") != "Library"]
 
         by_client = lambda rows: {cid: [r for r in rows if r.get("client_id") == cid] for cid in ids}  # noqa: E731
         sup, com = by_client(support), by_client(comments)
@@ -331,6 +372,7 @@ class KnowledgeBase:
             wanted += record_sources(c, label(c), sup.get(c["id"], []), com.get(c["id"], []), latest_spec.get(c["id"]))
         labels = {c["id"]: label(c) for c in clients}
         wanted += [self.file_source(cid, labels[cid], name, size) for cid, name, size in files]
+        wanted += [self.library_source(path, size) for path, size in library or []]
 
         have_by_ref = {h["ref"]: h for h in have}
         todo = [w for w in wanted if w["ref"] not in have_by_ref or have_by_ref[w["ref"]]["hash"] != w["hash"]
@@ -345,8 +387,8 @@ class KnowledgeBase:
             stats["removed"] += 1
 
         # Records first (quick), then files, smallest first.
-        records = [w for w in todo if w["kind"] != "File"]
-        files_todo = sorted((w for w in todo if w["kind"] == "File"), key=lambda w: w["size"] or 0)
+        records = [w for w in todo if "path" not in w]
+        files_todo = sorted((w for w in todo if "path" in w), key=lambda w: w["size"] or 0)
         try:
             for src in records:
                 if time.monotonic() > deadline:
@@ -382,6 +424,7 @@ class KnowledgeBase:
             "sources": len(rows),
             "chunks": sum(r.get("chunks") or 0 for r in rows),
             "files": len(files),
+            "library": len([r for r in rows if r.get("kind") == "Library" and r.get("status") == "ok"]),
             "pdfs": len([r for r in files if (r.get("title") or "").lower().endswith(".pdf") and r.get("status") == "ok"]),
             "errors": [{"title": r["title"], "error": r.get("error")} for r in rows if r.get("status") == "error"][:20],
             "last_indexed": max((r.get("indexed_at") or "" for r in rows), default=None),

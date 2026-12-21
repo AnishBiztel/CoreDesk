@@ -218,14 +218,14 @@ export async function readAttachment(file) {
 // Reads new or changed files and notes into the Assistant's knowledge base (chunks + embeddings in Supabase).
 // The server works in time-boxed rounds; we keep calling until it says done.
 let syncRunning = null;
-export function syncKnowledge({ clientId, retryErrors, onProgress } = {}) {
-  if (syncRunning && !clientId) return syncRunning; // one full sync at a time
+export function syncKnowledge({ clientId, library, retryErrors, onProgress } = {}) {
+  if (syncRunning && !clientId && !library) return syncRunning; // one full sync at a time
   const run = (async () => {
     let total = { indexed: 0, removed: 0, failed: [] };
     for (let round = 0; round < 25; round++) {
       let res, body = null;
       try {
-        res = await agentFetch({ action: "sync_knowledge", client_id: clientId || null, retry_errors: !!retryErrors });
+        res = await agentFetch({ action: "sync_knowledge", client_id: clientId || null, library: !!library, retry_errors: !!retryErrors });
         body = await res.json();
       } catch {
         throw Object.assign(new Error("The knowledge base can't be reached here."), { code: res?.status === 404 ? "no_backend" : "network" });
@@ -238,9 +238,47 @@ export function syncKnowledge({ clientId, retryErrors, onProgress } = {}) {
     }
     return total;
   })();
-  if (!clientId) {
+  if (!clientId && !library) {
     syncRunning = run;
     run.finally(() => { syncRunning = null; });
   }
   return run;
+}
+
+// ---------- Team library (Settings → Knowledge library) ----------
+// Reference documents for the whole team, read into the Assistant's knowledge base. Admins add / remove.
+export const LIBRARY_BUCKET = "knowledge-library";
+
+export async function listLibrary() {
+  const [{ data: files, error }, { data: indexed }] = await Promise.all([
+    supabase.storage.from(LIBRARY_BUCKET).list("", { limit: 1000, sortBy: { column: "created_at", order: "desc" } }),
+    supabase.from("knowledge_sources").select("ref, status, chunks, error, indexed_at").eq("kind", "Library"),
+  ]);
+  if (error) {
+    const missing = /not found|bucket/i.test(error.message || "");
+    throw Object.assign(new Error(missing ? "The library isn't set up yet." : error.message), { code: missing ? "no_bucket" : "storage" });
+  }
+  const byRef = Object.fromEntries((indexed || []).map((r) => [r.ref, r]));
+  return (files || []).filter((f) => f.id && !f.name.startsWith(".")).map((f) => ({
+    path: f.name,
+    name: f.name.replace(/^\d{10,}-/, ""),
+    size: f.metadata?.size || 0,
+    uploaded: f.created_at,
+    index: byRef[`lib:${f.name}`] || null,
+  }));
+}
+
+export async function uploadToLibrary(file) {
+  const path = `${Date.now()}-${file.name.replace(/[\\/]/g, "_")}`;
+  const { error } = await supabase.storage.from(LIBRARY_BUCKET).upload(path, file);
+  if (error) {
+    const denied = /row-level security|not authorized|unauthorized|403/i.test(error.message || "");
+    throw new Error(denied ? "Only admins can add to the library." : error.message);
+  }
+  return path;
+}
+
+export async function removeFromLibrary(path) {
+  const { error } = await supabase.storage.from(LIBRARY_BUCKET).remove([path]);
+  if (error) throw error;
 }

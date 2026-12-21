@@ -312,12 +312,51 @@ def _strip_xml(s):
     return re.sub(r" ?\n[ \n]*", "\n", s).strip()
 
 
+def _xlsx_text(z):
+    """Every sheet as rows of 'A1: value' cells, keeping numbers and formulas (formula sheets need both)."""
+    import xml.etree.ElementTree as ET
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    shared = []
+    if "xl/sharedStrings.xml" in z.namelist():
+        for si in ET.fromstring(z.read("xl/sharedStrings.xml")).iter(ns + "si"):
+            shared.append("".join(t.text or "" for t in si.iter(ns + "t")))
+    names = []
+    if "xl/workbook.xml" in z.namelist():
+        names = [sh.get("name") for sh in ET.fromstring(z.read("xl/workbook.xml")).iter(ns + "sheet")]
+    sheets = sorted((p for p in z.namelist() if re.match(r"xl/worksheets/sheet\d+\.xml$", p)), key=lambda p: int(re.findall(r"\d+", p)[-1]))
+    out = []
+    for i, path in enumerate(sheets):
+        out.append(f"## Sheet: {names[i] if i < len(names) else path.rsplit('/', 1)[-1]}")
+        for row in ET.fromstring(z.read(path)).iter(ns + "row"):
+            cells = []
+            for c in row.iter(ns + "c"):
+                v, f, t = c.find(ns + "v"), c.find(ns + "f"), c.get("t")
+                if t == "s" and v is not None and (v.text or "").isdigit() and int(v.text) < len(shared):
+                    val = shared[int(v.text)]
+                elif t == "inlineStr":
+                    val = "".join(x.text or "" for x in c.iter(ns + "t"))
+                else:
+                    val = (v.text or "") if v is not None else ""
+                if f is not None and f.text:
+                    val = f"{val} (={f.text})" if val else f"=({f.text})"
+                if val.strip():
+                    cells.append(f"{c.get('r')}: {val.strip()}")
+            if cells:
+                out.append(" | ".join(cells))
+            if len(out) > 20000:
+                out.append("[Sheet continues — truncated]")
+                return "\n".join(out)
+    return "\n".join(out)
+
+
 def file_text(name, raw):
     """Plain text from the file types the standard library can read. PDFs and scans wait for the ingestion worker."""
     n = name.lower()
     try:
         if n.endswith((".docx", ".pptx", ".xlsx")):
             with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                if n.endswith(".xlsx"):
+                    return _xlsx_text(z)
                 if n.endswith(".docx"):
                     parts = ["word/document.xml"]
                 elif n.endswith(".pptx"):
@@ -513,13 +552,13 @@ READ_TOOLS = [
     },
     {
         "name": "search_coredesk",
-        "description": "Search ALL free text in CoreDesk by meaning AND exact words: client summaries, gathering Q&A, specs, issues, deployment notes, live support actions, comments, activity log, hardware notes, locked Solution files, and the content of files uploaded to clients (PDF reports, Word, PowerPoint, Excel, photos). Finds related wording too ('glare' for 'reflection'), plus exact names, part numbers and codes. Use it for 'what has X said about Y', what a report says, finding mentions, or before answering anything detailed. Run 2-3 searches with different wording if the first finds little.",
+        "description": "Search ALL free text in CoreDesk by meaning AND exact words: client summaries, gathering Q&A, specs, issues, deployment notes, live support actions, comments, activity log, hardware notes, locked Solution files, the content of files uploaded to clients (PDF reports, Word, PowerPoint, Excel, photos), and the Team library (kind 'Library': BIZTEL's own reference documents — formula sheets, camera/lens catalogs, dimension tables, standards; search it without a client). Finds related wording too ('glare' for 'reflection'), plus exact names, part numbers and codes. Use it for 'what has X said about Y', what a report says, finding mentions, or before answering anything detailed. Run 2-3 searches with different wording if the first finds little.",
         "parameters": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Keywords, e.g. 'lighting reflective' or a part number"},
                 "client": {"type": "string", "description": "Optional client or department name to search within"},
-                "kinds": {"type": "array", "items": {"type": "string", "enum": ["Summary", "Client record", "Gathering", "Spec", "Issue", "Deployment step", "Live support", "Comment", "Activity", "Hardware", "File", "Solution file"]},
+                "kinds": {"type": "array", "items": {"type": "string", "enum": ["Summary", "Client record", "Gathering", "Spec", "Issue", "Deployment step", "Live support", "Comment", "Activity", "Hardware", "File", "Solution file", "Library"]},
                           "description": "Optional: only these kinds of text"},
             },
             "required": ["query"],
@@ -792,7 +831,8 @@ def deep_search(data, query, kinds_lower, kinds, ids):
             (rows, err), live = f_kb.result(), f_kw.result()
         if err is None:
             labels = {c["id"]: data.label(c) for c in data.clients()}
-            found = [{"kind": r.get("kind"), "client": labels.get(r.get("client_id"), ""), "client_id": r.get("client_id"),
+            found = [{"kind": r.get("kind"), "client": labels.get(r.get("client_id"), "") or ("Team library" if r.get("kind") == "Library" else ""),
+                      "client_id": r.get("client_id"),
                       "title": r.get("title"), "when": r.get("source_when"), "text": r.get("content") or "",
                       "snippet": r.get("content") or ""} for r in rows
                      if not r.get("client_id") or r.get("client_id") in labels]
@@ -827,7 +867,7 @@ def _file_matches(want, files):
     key, words = _name_key(base), re.findall(r"[a-z0-9]+", base)
     if not key:
         return []
-    shown = [(f, re.sub(r"^\d{10,}-", "", f[1])) for f in files]
+    shown = [(f, re.sub(r"^\d{10,}-", "", f[1].split("/")[-1])) for f in files]
     exact = [f for f, s in shown if _name_key(re.sub(r"\.[a-z0-9]{2,5}$", "", s.lower())) == key]
     if exact:
         return exact
@@ -854,16 +894,19 @@ def read_file(data, args, src):
         return {"file": d["title"], "client": d["client"], "source": src.add("File", d["title"], d["client_id"], d["client"], text[:600]), "text": text}
 
     files = k.list_files([cid for cid in labels if not ids or cid in ids])
+    if not ids:  # the team library too
+        files += [("__lib__", path, size) for path, size in (kbm._safe(k.list_library)[0] or [])]
+    labels["__lib__"] = "Team library"
     hits = _file_matches(args.get("file_name"), files)
     if not hits:
-        names = sorted({labels.get(cid, "") + " · " + re.sub(r"^\d{10,}-", "", n) for cid, n, _ in files})
+        names = sorted({labels.get(cid, "") + " · " + re.sub(r"^\d{10,}-", "", n.split("/")[-1]) for cid, n, _ in files})
         return {"error": f"No file matches '{args.get('file_name')}'.", "files_available": names[:60]}
     if len(hits) > 1:
         return {"note": "Several files match — pick one and call read_file again with its full name (and client), or ask the user.",
                 "matches": [{"file": re.sub(r"^\d{10,}-", "", n), "client": labels.get(cid, "")} for cid, n, _ in hits[:20]]}
 
     cid, name, size = hits[0]
-    s = k.file_source(cid, labels.get(cid, ""), name, size)
+    s = k.library_source(name, size) if cid == "__lib__" else k.file_source(cid, labels.get(cid, ""), name, size)
     text, how = "", "knowledge base"
     try:
         rows = k._rest("GET", f"knowledge_chunks?source_ref=eq.{urllib.parse.quote(s['ref'], safe='')}&select=chunk_index,content&order=chunk_index", prefer=None)
@@ -881,7 +924,7 @@ def read_file(data, args, src):
     cut = len(text) > FILE_READ_LIMIT
     text = text[:FILE_READ_LIMIT]
     return {"file": s["name"], "client": labels.get(cid, ""), "read_from": how,
-            "source": src.add("File", s["title"], cid, labels.get(cid, ""), text[:600]),
+            "source": src.add(s["kind"], s["title"], None if cid == "__lib__" else cid, labels.get(cid, ""), text[:600]),
             "text": text, **({"note": f"Only the first {FILE_READ_LIMIT} characters are included."} if cut else {})}
 
 
@@ -1098,6 +1141,7 @@ How to work:
 - Look things up with the read tools before answering; don't guess client facts. Use IDs returned by tools.
 - For anything detailed (what was said, requirements, history, a briefing, a PRD) use search_coredesk as well as get_client — it reads notes, comments, support details and uploaded files. Try 2-3 different keyword searches if needed.
 - A message starting "[Attached file: NAME — just this chat]" carries the file's text between "--- file content ---" and "--- end of file ---": use it directly (don't call read_file; it isn't saved in CoreDesk). Cite it as "(attached file)".
+- Team library: BIZTEL's own reference documents (formula sheets, camera / lens / lighting catalogs, dimension tables, standards, past designs). For solution design, hardware choices, formulas or "what do we use for…", search it first (search_coredesk with kinds ["Library"], no client) together with the client lookups, prefer its figures and rules over general knowledge, and cite it. read_file can open a library document in full.
 - Files: a message starting "[Attached file: NAME — client: X]" means the user just uploaded NAME to client X — call read_file with that name and client first. Likewise when the user names a file, pastes a file name, or asks to summarise / review / pull details from a document or report, call read_file (full text) — not just search_coredesk. If it lists several matches, pick the obvious one or ask. Cite the file's source id.
 - To act, use the action tools (draft_email, update_client, update_gathering, add_issue, write_document). They are only PROPOSALS shown to the user as cards with Approve buttons — never say something was sent, saved or changed; say it's ready for review.
 - One email per recipient. Sign emails as the user (name from their email, e.g. "Anish") with "BIZTEL AI". Keep emails clear, warm and specific to the client's real situation.
@@ -1569,7 +1613,8 @@ def run_sync(supa, email, payload):
             return {"error": "not_found", "message": "Client not found."}
     budget = min(max(float(payload.get("budget") or 100), 10), 240)
     t0 = time.monotonic()
-    stats = kb.sync(clients, data.label, email, t0 + budget, retry_errors=bool(payload.get("retry_errors")), scope_client=cid)
+    stats = kb.sync(clients, data.label, email, t0 + budget, retry_errors=bool(payload.get("retry_errors")), scope_client=cid,
+                   library_only=bool(payload.get("library")))
     stats["totals"] = kb.totals()
     stats["ms"] = int((time.monotonic() - t0) * 1000)
     print(f"[agent] knowledge sync: {json.dumps({k: v for k, v in stats.items() if k != 'totals'})[:500]}", file=sys.stderr)

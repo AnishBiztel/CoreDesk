@@ -5,6 +5,7 @@ import { fetchAllProfiles, setProfileRole, fetchWorkspaceSettings, updateWorkspa
 import { DEFAULT_GATHERING_QUESTIONS, DEFAULT_GTD_STEPS } from "./lib/constants";
 import { useToast } from "./components/Toast";
 import ProductsSettings from "./components/ProductsSettings";
+import KnowledgeLibrary from "./components/KnowledgeLibrary";
 import { fetchProducts } from "./lib/productsApi";
 import ThemeToggle from "./components/ThemeToggle";
 import { useTheme } from "./lib/ThemeContext";
@@ -146,6 +147,8 @@ export default function Settings({ session, profile, onBack, embedded = false })
             <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Updating…" : "Update password"}</button>
           </form>
         </div>
+
+        <KnowledgeLibrary isAdmin={isAdmin} />
 
         {isAdmin && (
           <>

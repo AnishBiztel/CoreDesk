@@ -442,7 +442,7 @@ function KnowledgeStatus() {
     <div className="as-kb">
       {busy
         ? <>Knowledge base: reading new files and notes…{st?.progress ? ` ${st.progress} done` : ""}{st?.remaining ? `, ${st.remaining} to go` : ""}</>
-        : t ? <>Knowledge base: {t.files} file{t.files === 1 ? "" : "s"}{t.pdfs ? ` (${t.pdfs} PDF${t.pdfs === 1 ? "" : "s"})` : ""} and client notes · updated {ago(st.at)}</>
+        : t ? <>Knowledge base: {t.files} file{t.files === 1 ? "" : "s"}{t.pdfs ? ` (${t.pdfs} PDF${t.pdfs === 1 ? "" : "s"})` : ""}, client notes{t.library ? ` and ${t.library} library document${t.library === 1 ? "" : "s"}` : ""} · updated {ago(st.at)}</>
           : <>Knowledge base: not read yet</>}
       {!busy && errors.length > 0 && (
         <span className="as-kb-err" title={errors.map((e) => `${e.title}: ${e.error}`).join("\n")}> · {errors.length} couldn't be read</span>
