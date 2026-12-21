@@ -874,6 +874,10 @@ def call_gemini(system, messages, tools, timeout=HTTP_TIMEOUT, model=MODEL):
     if model != REASONING_MODEL and FAST_THINKING_BUDGET >= 0 and model not in NO_THINKING_CONFIG:
         body["generationConfig"]["thinkingConfig"] = {"thinkingBudget": FAST_THINKING_BUDGET}
     code, data = _http("POST", url, body=body, timeout=timeout)
+    if code == 400 and "thought_signature" in json.dumps(data).lower() and _fill_thought_signatures(messages):
+        # A function call in the history has no signature (e.g. it came from another model). Google allows a
+        # placeholder signature for calls it didn't produce itself; retry once with it.
+        code, data = _http("POST", url, body=body, timeout=timeout)
     if code == 400 and "thinkingConfig" in body["generationConfig"] and "think" in json.dumps(data).lower():
         NO_THINKING_CONFIG.add(model)  # this model doesn't take a budget; don't send one again
         body["generationConfig"].pop("thinkingConfig")
@@ -1055,7 +1059,10 @@ def run_agent(supa, user_email, history, started=None, emit=None):
 
 BUSY_CODES = (429, 500, 502, 503, 504, 529)   # overloaded / rate-limited: try again or another model
 RETRY_CODES = (500, 502, 503, 504, 529)       # brief overloads: worth retrying the same model
-RETRY_PAUSES = (1, 3)                         # seconds before the 2nd and 3rd try on the same model
+RETRY_PAUSES = (1,)                           # one quick retry on the same model, then move on
+BUSY_COOLDOWN = 45                            # after a model stays busy, skip it for this long
+ATTEMPT_TIMEOUT_FAST = 35                     # a fast-model call that takes longer than this is treated as busy
+ATTEMPT_TIMEOUT_REASONING = 150
 
 
 def call_resilient(system, messages, tools, deadline, model, on_switch=None):
@@ -1071,15 +1078,22 @@ def call_resilient(system, messages, tools, deadline, model, on_switch=None):
     for i, m in enumerate(chain):
         if i or m != model:
             print(f"[agent] {model if not i else chain[i - 1]} unavailable ({last or 'cooling down'}); using {m}", file=sys.stderr)
-            _drop_thought_signatures(messages)
+            # Thought signatures stay in the history: Gemini handles them across models.
             if on_switch and i:
                 on_switch(m)
+        cap = ATTEMPT_TIMEOUT_REASONING if m == REASONING_MODEL else ATTEMPT_TIMEOUT_FAST
         for attempt in range(len(RETRY_PAUSES) + 1):
             left = deadline - time.monotonic()
             if left < MIN_AI_WAIT:
                 raise Timeout("ran out of time while the AI service was busy")
             try:
-                return (*call(system, messages, tools, timeout=min(left, 240), model=m), m)
+                return (*call(system, messages, tools, timeout=min(left - 2, cap), model=m), m)
+            except Timeout as e:
+                # A hung call is as good as busy: don't wait on it again, move to the next model.
+                last = e
+                MODEL_COOLDOWN[m] = time.monotonic() + BUSY_COOLDOWN
+                print(f"[agent] {m} timed out after {int(cap)}s", file=sys.stderr)
+                break
             except ModelUnavailable as e:
                 last = e
                 # Rate limits (429) and missing models won't clear in a second: go straight to the next model,
@@ -1088,19 +1102,27 @@ def call_resilient(system, messages, tools, deadline, model, on_switch=None):
                     MODEL_COOLDOWN[m] = time.monotonic() + COOLDOWN_SECONDS
                     break
                 if attempt == len(RETRY_PAUSES):
+                    MODEL_COOLDOWN[m] = time.monotonic() + BUSY_COOLDOWN
                     break
                 time.sleep(min(RETRY_PAUSES[attempt], max(0, left - MIN_AI_WAIT - 1)))
     raise RuntimeError(f"The AI service is overloaded right now (tried {', '.join(chain)}). "
                        f"This is on Google's side and usually clears within a minute — please try again. ({last})")
 
 
-def _drop_thought_signatures(messages):
-    """Gemini thought signatures belong to the model that made them; strip them before switching models."""
+PLACEHOLDER_SIGNATURE = "skip_thought_signature_validator"
+
+
+def _fill_thought_signatures(messages):
+    """Give unsigned function calls in the history Google's placeholder signature. Returns True if any changed."""
+    changed = False
     for m in messages:
+        if m.get("role") != "model":
+            continue
         for p in m.get("parts") or []:
-            if isinstance(p, dict):
-                p.pop("thoughtSignature", None)
-                p.pop("thought_signature", None)
+            if isinstance(p, dict) and "functionCall" in p and not (p.get("thoughtSignature") or p.get("thought_signature")):
+                p["thoughtSignature"] = PLACEHOLDER_SIGNATURE
+                changed = True
+    return changed
 
 
 def _step_label(name, args, data):
