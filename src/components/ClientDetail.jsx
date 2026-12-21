@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import {
   Plus, ChevronRight, ChevronDown, Trash2, Check, Download, X, Calendar,
   LayoutGrid, ClipboardTaskList, FileText, TaskList, LifeBuoy, Attach, History,
-  Building, NumberSymbol, ArrowRouting, Flag, BuildingFactory, Person, MessageCircle, ColorIcon, Box,
+  Building, NumberSymbol, ArrowRouting, Flag, BuildingFactory, Person, MessageCircle, ColorIcon, Box, Cpu,
 } from "../lib/icons";
 import { STAGES, SUPPORT_STAGES, SPEC_STATUSES, PRIORITIES, SPEC_COLORS, STUCK_STAGE_DAYS } from "../lib/constants";
 import { handleEnterSave, isOverdue, daysSince, timeAgo } from "../lib/helpers";
@@ -11,6 +11,7 @@ import CommentThread from "./CommentThread";
 import ActivityFeed from "./ActivityFeed";
 import FilesPanel from "./FilesPanel";
 import LiveSupportPanel from "./LiveSupportPanel";
+import SolutionPanel from "./SolutionSpec";
 import LiveSupportSummary from "./LiveSupportSummary";
 import DebouncedField from "./DebouncedField";
 import { useConfirm } from "./ConfirmDialog";
@@ -118,6 +119,7 @@ export default function ClientDetail({
   onClose,
   forceTab,
   onForceTabApplied,
+  onAskAssistant,
 }) {
   const [tab, setTab] = useState("overview");
 
@@ -269,6 +271,7 @@ export default function ClientDetail({
               <button className={"dp-tab" + (tab === "specs" ? " active" : "")} onClick={() => setTab("specs")}>
                 <FileText size={16} />Specs{c.specs.length > 0 ? ` ${c.specs.length}` : ""}
               </button>
+              <button className={"dp-tab" + (tab === "solution" ? " active" : "")} onClick={() => setTab("solution")}><Cpu size={16} />Solution</button>
               <button className={"dp-tab" + (tab === "gtd" ? " active" : "")} onClick={() => setTab("gtd")}>
                 <TaskList size={16} />GTD{gtdSteps.length > 0 ? ` ${gtdDone}/${gtdSteps.length}` : ""}
               </button>
@@ -649,6 +652,7 @@ export default function ClientDetail({
                 <LiveSupportPanel clients={[c]} fixedClientId={c.id} userEmail={userEmail} userId={userId} isAdmin={isAdmin} />
               </div>
             )}
+            {tab === "solution" && <SolutionPanel clientId={c.id} clientName={c.name + (c.departmentName ? ` · ${c.departmentName}` : "")} onAskAssistant={onAskAssistant} />}
             {tab === "files" && <FilesPanel clientId={c.id} userEmail={userEmail} />}
             {tab === "activity" && <ActivityFeed clientId={c.id} />}
         </div>

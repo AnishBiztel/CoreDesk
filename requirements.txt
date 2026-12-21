@@ -1,0 +1,2 @@
+# Python packages for the Vercel function in api/ (the Assistant).
+pydantic>=2.7,<3

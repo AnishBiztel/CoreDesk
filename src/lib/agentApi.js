@@ -141,3 +141,39 @@ export function gmailComposeUrl({ to = "", subject = "", body = "" }) {
   const q = new URLSearchParams({ view: "cm", fs: "1", to, su: subject, body });
   return "https://mail.google.com/mail/?" + q.toString();
 }
+
+// ---------- Solution file (Stage 1: Problem spec) ----------
+// Each lock saves a new version; the database numbers it (1, 2, 3…).
+export async function lockSolutionSection({ clientId, section, data, calc, note }) {
+  const { data: auth } = await supabase.auth.getUser();
+  const user = auth?.user;
+  const { data: row, error } = await supabase.from("solution_sections").insert({
+    client_id: clientId,
+    section,
+    status: "locked",
+    data: data || {},
+    calc: calc || {},
+    note: note || "",
+    created_by: user?.id,
+    created_by_email: user?.email || "",
+  }).select("id, version, created_at").single();
+  if (error) {
+    const missing = /solution_sections|relation|schema cache/i.test(error.message || "");
+    throw Object.assign(new Error(missing
+      ? "The Solution file table isn't set up yet. Run supabase-solution.sql in Supabase → SQL Editor."
+      : error.message), { code: missing ? "no_table" : "db" });
+  }
+  return row;
+}
+
+export async function listSolutionSections(clientId) {
+  const { data, error } = await supabase.from("solution_sections")
+    .select("id, section, version, status, data, calc, note, created_by_email, created_at")
+    .eq("client_id", clientId)
+    .order("version", { ascending: false });
+  if (error) {
+    const missing = /solution_sections|relation|schema cache/i.test(error.message || "");
+    throw Object.assign(new Error(missing ? "The Solution file table isn't set up yet." : error.message), { code: missing ? "no_table" : "db" });
+  }
+  return data || [];
+}

@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit } from "../lib/agentApi";
+import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit, lockSolutionSection } from "../lib/agentApi";
 import { uploadFile, logActivity } from "../lib/api";
 import { uid, downloadBlob } from "../lib/helpers";
 import {
-  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon, ChevronDown,
+  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon, ChevronDown, Cpu, FileText,
 } from "../lib/icons";
 import { useToast } from "./Toast";
 import AssistantDashboard from "./AssistantDashboard";
+import { SpecView, CalcTable, specToMarkdown } from "./SolutionSpec";
 
 const SUGGESTIONS = [
   "Build a dashboard of client activity and updates for the last 30 days.",
+  "Write the problem spec for Ather, with camera and lens numbers.",
+  "Camera for a 300 × 200 mm part, 0.2 mm scratches, line at 15 m/min?",
   "What has Ather said about lighting? Quote every mention.",
   "Which clients haven't been contacted in 30 days? Draft check-in emails for each.",
   "Summarise where we are with Stellantis and suggest next steps.",
@@ -42,6 +45,10 @@ function historyText(m) {
   if (m.role !== "assistant" || !m.proposals?.length) return m.text || "";
   const notes = m.proposals.map((p) => {
     if (p.type === "dashboard") return `dashboard "${p.args.title}" — shown`;
+    if (p.type === "calculation") return `vision calculation table — shown (${JSON.stringify(p.data?.summary || {})})`;
+    if (p.type === "problem_spec") {
+      return `problem spec "${p.args.title}"${p.client_name ? ` for ${p.client_name}` : ""} — ${p.state === "done" ? `locked as v${p.version}` : p.state === "dismissed" ? "dismissed" : "awaiting Lock spec"}`;
+    }
     const what = p.type === "draft_email" ? `email to ${p.args.recipient_name} ("${p.args.subject}")`
       : p.type === "write_document" ? `${p.args.kind || "document"} "${p.args.title}"`
       : p.type.replace("_", " ") + (p.client_name ? ` for ${p.client_name}` : "");
@@ -51,7 +58,7 @@ function historyText(m) {
   return `${m.text || ""}\n[Prepared: ${notes.join("; ")}]`;
 }
 
-export default function AssistantPage({ session, userEmail, clients, updateClient, onOpenClient }) {
+export default function AssistantPage({ session, userEmail, clients, updateClient, onOpenClient, initialInput, onInitialInputUsed }) {
   const toast = useToast();
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(localStorage.getItem(storageKey(userEmail)) || "[]"); } catch { return []; }
@@ -66,6 +73,14 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
   useEffect(() => {
     try { localStorage.setItem(storageKey(userEmail), JSON.stringify(messages.slice(-40))); } catch { /* storage full or blocked */ }
   }, [messages, userEmail]);
+
+  // Arriving from a client's Solution tab: put their request in the box, ready to send or edit.
+  useEffect(() => {
+    if (!initialInput) return;
+    setInput(initialInput);
+    onInitialInputUsed?.();
+    setTimeout(() => inputRef.current?.focus(), 0);
+  }, [initialInput]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -162,6 +177,24 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
     }
   }
 
+  // Spec lock: saves the Problem spec as a new version of the client's Solution file.
+  async function lockSpec(msg, p) {
+    const a = p.args || {};
+    const c = clientsById[a.client_id];
+    if (!c) return toast.error("Client not found", "It may have been deleted or renamed.");
+    setProposal(msg.id, p.id, { locking: true });
+    try {
+      const row = await lockSolutionSection({ clientId: c.id, section: "problem", data: a, calc: p.calc });
+      setProposal(msg.id, p.id, { state: "done", locking: false, version: row.version });
+      logActivity(c.id, userEmail, "solution_locked", `locked Problem spec v${row.version} "${a.title}" via Assistant`);
+      logAssistantAudit({ action: "lock_problem_spec", clientId: c.id, input: { title: a.title, version: row.version }, result: `locked v${row.version}` });
+      toast.success?.(`Spec locked · v${row.version}`, p.client_name || undefined);
+    } catch (e) {
+      setProposal(msg.id, p.id, { locking: false });
+      toast.error("Couldn't lock the spec", e.message);
+    }
+  }
+
   const empty = messages.length === 0;
 
   return (
@@ -233,6 +266,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
                     onDismiss={() => setProposal(m.id, p.id, { state: "dismissed" })}
                     onMarkDone={() => emailOpened(m, p)}
                     onSaveDoc={() => saveDocToFiles(m, p)}
+                    onLock={() => lockSpec(m, p)}
                   />
                 ))}
               </div>
@@ -378,10 +412,48 @@ function CardShell({ title, icon, p, client, onOpenClient, children, actions }) 
   );
 }
 
-function ProposalCard({ p, client, onOpenClient, onChange, onApply, onDismiss, onMarkDone, onSaveDoc }) {
+function ProposalCard({ p, client, onOpenClient, onChange, onApply, onDismiss, onMarkDone, onSaveDoc, onLock }) {
   const a = p.args || {};
   const toast = useToast();
   const [docView, setDocView] = useState("preview");
+
+  if (p.type === "calculation") {
+    const s = p.data?.summary || {};
+    return (
+      <CardShell p={p} client={client} onOpenClient={onOpenClient} icon={<Cpu size={16} />}
+        title={"Vision calculation" + (s.camera ? ` · ${s.camera}` : "")}
+        actions={<button type="button" className="btn btn-ghost btn-sm" onClick={onDismiss}>Hide</button>}>
+        <CalcTable calc={p.data} />
+      </CardShell>
+    );
+  }
+
+  if (p.type === "problem_spec") {
+    const fileBase = (a.title || "Problem spec").replace(/[^\w\- ]+/g, "").trim() || "Problem spec";
+    return (
+      <CardShell p={p} client={client} onOpenClient={onOpenClient} icon={<FileText size={16} />}
+        title={`Problem spec${p.state === "done" ? ` · locked v${p.version}` : " · draft"}`}
+        actions={<>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onLock} disabled={p.locking || !client}
+            title={client ? "Save as a new locked version of this client's Solution file" : "Client not found"}>
+            <Check size={14} /> {p.locking ? "Locking…" : "Lock spec"}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => downloadBlob(markdownToWordBlob(a.title, specToMarkdown(a, p.calc, "Draft — not locked")), fileBase + ".doc", "application/msword")}>
+            <DocumentArrowDown size={14} /> Download Word
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onDismiss}>Dismiss</button>
+        </>}>
+        {p.state === "pending" && <div className="as-reason">Check it, then lock it. To change something, tell the Assistant (e.g. "the line runs at 20 m/min") and it redrafts.</div>}
+        {p.state === "done" && client && (
+          <div className="as-reason">
+            Saved to the client's Solution file.{" "}
+            <button type="button" className="as-link" onClick={() => onOpenClient?.(client.id, "solution")}>Open the Solution tab <ArrowUpRight size={11} /></button>
+          </div>
+        )}
+        <SpecView spec={a} calc={p.calc} />
+      </CardShell>
+    );
+  }
 
   if (p.type === "draft_email") {
     const url = gmailComposeUrl({ to: a.to_email || "", subject: a.subject || "", body: a.body || "" });

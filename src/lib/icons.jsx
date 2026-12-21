@@ -327,6 +327,7 @@ const ACTIVITY_ICONS = {
   spec_added: "document_text",
   spec_status_change: "document_text",
   spec_deleted: "dismiss_circle",
+  solution_locked: "document_text",
   gtd_step: "checkmark_circle",
   next_action_completed: "checkmark_circle",
   contact_logged: "chat",

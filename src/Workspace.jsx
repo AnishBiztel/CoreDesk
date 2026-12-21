@@ -42,6 +42,7 @@ export default function Workspace({ session, profile }) {
   const [addDeptFor, setAddDeptFor] = useState(null); // { companyId, companyName } | null
   const [selectedId, setSelectedId] = useState(null);
   const [forceTabFor, setForceTabFor] = useState(null); // { clientId, tab } | null
+  const [assistantDraft, setAssistantDraft] = useState(""); // text to pre-fill in the Assistant box
   const [mainView, setMainView] = useState("dashboard"); // dashboard | client | trash | product
   const [topNavTab, setTopNavTab] = useState("overview");
   const [productInitialTab, setProductInitialTab] = useState("inbox");
@@ -483,7 +484,9 @@ export default function Workspace({ session, profile }) {
               userEmail={userEmail}
               clients={clients}
               updateClient={updateClient}
-              onOpenClient={(id) => selectClient(id)}
+              onOpenClient={(id, tab) => { selectClient(id); if (tab) setForceTabFor({ clientId: id, tab }); }}
+              initialInput={assistantDraft}
+              onInitialInputUsed={() => setAssistantDraft("")}
             />
           )}
           {mainView === "settings" && (
@@ -555,6 +558,7 @@ export default function Workspace({ session, profile }) {
             onClose={() => setSelectedId(null)}
             forceTab={forceTabFor && forceTabFor.clientId === selected.id ? forceTabFor.tab : null}
             onForceTabApplied={() => setForceTabFor(null)}
+            onAskAssistant={(text) => { setAssistantDraft(text); handleTopNavigate("assistant"); }}
           />
         )}
       </ClientDrawer>

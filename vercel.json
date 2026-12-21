@@ -1,5 +1,8 @@
 {
   "functions": {
-    "api/agent.py": { "maxDuration": 300 }
+    "api/agent.py": {
+      "maxDuration": 300,
+      "includeFiles": "api/_solution.py"
+    }
   }
 }
