@@ -178,6 +178,33 @@ export async function listSolutionSections(clientId) {
   return data || [];
 }
 
+// ---------- Files attached to the chat only (not saved to a client) ----------
+export async function readAttachment(file) {
+  if (file.size > 3 * 1024 * 1024) {
+    throw new Error("Files attached to this chat only must be under 3 MB. Save it to a client instead for bigger files.");
+  }
+  const dataUrl = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error("Couldn't open the file."));
+    r.readAsDataURL(file);
+  });
+  const { data } = await supabase.auth.getSession();
+  let res, body = null;
+  try {
+    res = await fetch("/api/agent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data?.session?.access_token || ""}` },
+      body: JSON.stringify({ action: "read_attachment", name: file.name, data: String(dataUrl).split(",")[1] || "" }),
+    });
+    body = await res.json();
+  } catch {
+    throw new Error("Couldn't reach the Assistant to read the file.");
+  }
+  if (!res.ok || body?.error) throw new Error(body?.message || "Couldn't read the file.");
+  return body; // { name, text, truncated }
+}
+
 // ---------- Knowledge base (Stage 3) ----------
 // Reads new or changed files and notes into the Assistant's knowledge base (chunks + embeddings in Supabase).
 // The server works in time-boxed rounds; we keep calling until it says done.

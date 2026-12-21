@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit, lockSolutionSection, syncKnowledge } from "../lib/agentApi";
+import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit, lockSolutionSection, syncKnowledge, readAttachment } from "../lib/agentApi";
 import { uploadFile, logActivity } from "../lib/api";
 import { uid, downloadBlob } from "../lib/helpers";
 import {
@@ -41,7 +41,13 @@ function firstName(email) {
 }
 
 // What the model should remember about the cards it produced earlier.
+const CHAT_ONLY = "__chat"; // attach a file to this conversation without saving it to a client
+
 function historyText(m) {
+  if (m.role === "user" && m.fileText) {
+    const [first, ...rest] = (m.text || "").split("\n");
+    return `${first}\n--- file content ---\n${m.fileText}\n--- end of file ---\n${rest.join("\n")}`;
+  }
   if (m.role !== "assistant" || !m.proposals?.length) return m.text || "";
   const notes = m.proposals.map((p) => {
     if (p.type === "dashboard") return `dashboard "${p.args.title}" — shown`;
@@ -94,14 +100,29 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
     // Guess the client from the message box or the last client the chat opened; the user can change it.
     const typed = input.toLowerCase();
     const guess = (clients || []).find((c) => c.name && typed.includes(c.name.toLowerCase()));
-    setAttach({ file, clientId: guess?.id || attach?.clientId || "" });
+    setAttach({ file, clientId: guess?.id || CHAT_ONLY });
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
   async function send(text) {
     let q = (text ?? input).trim();
     if (busy || (!q && !attach)) return;
-    if (attach) {
+    let fileText = null;
+    if (attach?.clientId === CHAT_ONLY) {
+      setBusy(true);
+      setProgress({ status: `Reading ${attach.file.name}…`, steps: [], since: Date.now() });
+      try {
+        const r = await readAttachment(attach.file);
+        fileText = r.text + (r.truncated ? "\n[File continues — only the first part is included.]" : "");
+      } catch (e) {
+        setBusy(false);
+        toast.error("Couldn't read the file", e.message);
+        return;
+      }
+      setBusy(false);
+      q = `[Attached file: ${attach.file.name} — just this chat]\n${q || "Summarise this file."}`;
+      setAttach(null);
+    } else if (attach) {
       if (!attach.clientId) { toast.error("Choose a client", "Pick which client this file belongs to."); return; }
       const c = clientsById[attach.clientId];
       const label = (c?.name || "client") + (c?.department_name ? ` · ${c.department_name}` : "");
@@ -120,7 +141,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       q = `[Attached file: ${attach.file.name} — client: ${label}]\n${q || "Summarise this file."}`;
       setAttach(null);
     }
-    const userMsg = { id: uid(), role: "user", text: q };
+    const userMsg = { id: uid(), role: "user", text: q, ...(fileText ? { fileText } : {}) };
     const next = [...messages, userMsg];
     setMessages(next);
     setInput("");
@@ -326,9 +347,9 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
           <FileText size={15} />
           <span className="as-attach-name" title={attach.file.name}>{attach.file.name}</span>
           <label>
-            Save to client
+            Save to
             <select className="input" value={attach.clientId} onChange={(e) => setAttach((a) => ({ ...a, clientId: e.target.value }))}>
-              <option value="">Choose…</option>
+              <option value={CHAT_ONLY}>No client — just this chat</option>
               {[...(clients || [])].sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((c) => (
                 <option key={c.id} value={c.id}>{c.name || "Untitled"}{c.department_name ? ` · ${c.department_name}` : ""}</option>
               ))}

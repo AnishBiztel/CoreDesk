@@ -15,6 +15,7 @@ Runs as a Vercel Python function at POST /api/agent.
     AI_MODEL    = model name           (optional)
 Only the Python standard library, plus pydantic for the Problem spec (api/_solution.py).
 """
+import base64
 import html
 import io
 import json
@@ -57,6 +58,9 @@ MODEL = os.environ.get("AI_FAST_MODEL") or os.environ.get("AI_MODEL") or ("claud
 REASONING_MODEL = os.environ.get("AI_REASONING_MODEL") or ("claude-opus-5-5" if PROVIDER == "anthropic" else "gemini-pro-latest")
 # Last resort when the others are overloaded.
 BACKUP_MODEL = os.environ.get("AI_BACKUP_MODEL") or ("claude-haiku-5-5" if PROVIDER == "anthropic" else "gemini-flash-lite-latest")
+# More backups for busy spells: other Gemini models have their own capacity. Missing ones are skipped quickly.
+EXTRA_BACKUP_MODELS = [m.strip() for m in (os.environ.get("AI_EXTRA_BACKUP_MODELS")
+                       or ("" if PROVIDER == "anthropic" else "gemini-2.5-flash,gemini-2.5-flash-lite")).split(",") if m.strip()]
 # Gemini "thinking" tokens for the fast model (-1 = model default). Small = quicker tool picks.
 EMBED_MODEL = os.environ.get("AI_EMBED_MODEL") or "gemini-embedding-001"
 READER_MODEL = os.environ.get("AI_READER_MODEL") or "gemini-flash-lite-latest"   # reads PDFs and images for the knowledge base
@@ -1051,6 +1055,7 @@ How to work:
 - Speed matters: request ALL the lookups you need in the same turn (several tool calls at once — e.g. get_client plus 2 searches), not one per turn. Most questions need one round of lookups, then the answer.
 - Look things up with the read tools before answering; don't guess client facts. Use IDs returned by tools.
 - For anything detailed (what was said, requirements, history, a briefing, a PRD) use search_coredesk as well as get_client — it reads notes, comments, support details and uploaded files. Try 2-3 different keyword searches if needed.
+- A message starting "[Attached file: NAME — just this chat]" carries the file's text between "--- file content ---" and "--- end of file ---": use it directly (don't call read_file; it isn't saved in CoreDesk). Cite it as "(attached file)".
 - Files: a message starting "[Attached file: NAME — client: X]" means the user just uploaded NAME to client X — call read_file with that name and client first. Likewise when the user names a file, pastes a file name, or asks to summarise / review / pull details from a document or report, call read_file (full text) — not just search_coredesk. If it lists several matches, pick the obvious one or ask. Cite the file's source id.
 - To act, use the action tools (draft_email, update_client, update_gathering, add_issue, write_document). They are only PROPOSALS shown to the user as cards with Approve buttons — never say something was sent, saved or changed; say it's ready for review.
 - One email per recipient. Sign emails as the user (name from their email, e.g. "Anish") with "BIZTEL AI". Keep emails clear, warm and specific to the client's real situation.
@@ -1292,7 +1297,7 @@ def call_resilient(system, messages, tools, deadline, model, on_switch=None):
     """Call the AI, riding out busy spells: retry the same model, then step down to the fast and backup models.
     Returns (text, calls, assistant_msg, model_used)."""
     call = call_anthropic if PROVIDER == "anthropic" else call_gemini
-    chain = list(dict.fromkeys(m for m in (model, MODEL, BACKUP_MODEL) if m))
+    chain = list(dict.fromkeys(m for m in (model, MODEL, BACKUP_MODEL, *EXTRA_BACKUP_MODELS) if m))
     # Skip models that just failed with a rate limit / not-found, unless nothing else is left.
     now = time.monotonic()
     ready = [m for m in chain if MODEL_COOLDOWN.get(m, 0) <= now]
@@ -1413,11 +1418,15 @@ class handler(BaseHTTPRequestHandler):
                 return self._send(401, {"error": "unauthorized", "message": "Please sign in again."})
 
             length = int(self.headers.get("Content-Length") or 0)
-            if length > 400_000:
-                return self._send(413, {"error": "too_large", "message": "Conversation too long — start a new chat."})
+            if length > 4_400_000:
+                return self._send(413, {"error": "too_large", "message": "That's too large to send — files in chat must be under 3 MB."})
             payload = json.loads(self.rfile.read(length) or b"{}")
             if payload.get("action") == "sync_knowledge":
                 return self._send(200, run_sync(supa, user.get("email") or "", payload))
+            if payload.get("action") == "read_attachment":
+                return self._send(200, read_attachment(supa, payload))
+            if length > 800_000:
+                return self._send(413, {"error": "too_large", "message": "Conversation too long — start a new chat."})
             history = payload.get("messages") or []
             if not history or history[-1].get("role") != "user":
                 return self._send(400, {"error": "bad_request", "message": "Send the conversation ending with a user message."})
@@ -1450,6 +1459,51 @@ class handler(BaseHTTPRequestHandler):
         except Exception as e:
             code, payload = _error_payload(e)
             emit({"type": "error", "status": code, **payload})
+
+
+ATTACH_MAX_BYTES = 3_000_000   # Vercel caps request bodies at 4.5 MB, and base64 adds a third
+ATTACH_TEXT_LIMIT = 40000      # characters of an attached file kept in the chat
+
+
+def read_attachment(supa, payload):
+    """Text of a file attached to the chat only (not saved to any client). PDFs and photos are read by Gemini."""
+    name = (payload.get("name") or "file").strip()[:200]
+    try:
+        raw = base64.b64decode(payload.get("data") or "", validate=False)
+    except Exception:
+        return {"error": "bad_file", "message": "The file couldn't be decoded."}
+    if not raw:
+        return {"error": "bad_file", "message": "The file is empty."}
+    if len(raw) > ATTACH_MAX_BYTES:
+        return {"error": "too_large", "message": "Files attached to the chat only must be under 3 MB. Save it to a client instead for larger files."}
+    cat = kbm.file_category(name) if kbm else None
+    text = ""
+    if cat == "office" or (not cat and name.lower().endswith(TEXT_FILE_EXT)):
+        text = file_text(name, raw)
+    elif cat in ("pdf", "image"):
+        k = make_kb(supa)
+        if not k:
+            return {"error": "no_reader", "message": "Reading PDFs and photos needs GEMINI_API_KEY on Vercel."}
+        mime = "application/pdf" if cat == "pdf" else kbm.IMAGE_EXT[next(e for e in kbm.IMAGE_EXT if name.lower().endswith(e))]
+        prompt = kbm.PDF_PROMPT if cat == "pdf" else kbm.IMAGE_PROMPT
+        last = None
+        for m in dict.fromkeys([READER_MODEL, MODEL, BACKUP_MODEL, *EXTRA_BACKUP_MODELS]):  # ride out busy models
+            k.reader_model = m
+            try:
+                text = k.read_with_gemini(raw, mime, prompt)
+                break
+            except Exception as e:
+                last = e
+                print(f"[agent] attachment read with {m} failed: {e}", file=sys.stderr)
+        else:
+            return {"error": "busy", "message": f"Couldn't read the file — the AI service is busy. Try again in a minute. ({last})"}
+    else:
+        return {"error": "unsupported", "message": "This file type can't be read. Try PDF, Word, PowerPoint, Excel, CSV, text or a photo."}
+    text = (text or "").strip()
+    if not text:
+        return {"error": "empty", "message": "No readable text was found in this file."}
+    cut = len(text) > ATTACH_TEXT_LIMIT
+    return {"name": name, "text": text[:ATTACH_TEXT_LIMIT], "truncated": cut}
 
 
 def run_sync(supa, email, payload):
