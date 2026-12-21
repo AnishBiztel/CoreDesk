@@ -117,8 +117,21 @@ class Supa:
         self.h = {"apikey": SUPABASE_ANON, "Authorization": f"Bearer {token}"}
 
     def user(self):
-        code, data = _http("GET", f"{SUPABASE_URL}/auth/v1/user", self.h, timeout=10)
-        return data if code == 200 and isinstance(data, dict) and data.get("id") else None
+        """The signed-in user, or None if the token is invalid/expired. Retries once if Supabase auth is slow or busy."""
+        for attempt in range(2):
+            try:
+                code, data = _http("GET", f"{SUPABASE_URL}/auth/v1/user", self.h, timeout=10)
+            except Exception as e:
+                code, data = 0, None
+                print(f"[agent] auth check failed: {e}", file=sys.stderr)
+            if code == 200 and isinstance(data, dict) and data.get("id"):
+                return data
+            if code in (401, 403):
+                print(f"[agent] auth rejected ({code}): {(data or {}).get('msg') if isinstance(data, dict) else ''}", file=sys.stderr)
+                return None
+            print(f"[agent] auth check returned {code}; retrying", file=sys.stderr)
+            time.sleep(0.5)
+        return None
 
     def select(self, table, query):
         code, data = _http("GET", f"{SUPABASE_URL}/rest/v1/{table}?{query}", self.h, timeout=15)

@@ -1,22 +1,29 @@
 import { supabase } from "../supabaseClient";
 
+// POST to /api/agent with the user's token. If the token has expired (401) — e.g. the app sat idle —
+// refresh the session once and try again, so the user isn't asked to sign in for nothing.
+async function agentFetch(payload, extraHeaders = {}) {
+  const send = (token) => fetch("/api/agent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token || ""}`, ...extraHeaders },
+    body: JSON.stringify(payload),
+  });
+  const { data } = await supabase.auth.getSession();
+  let res = await send(data?.session?.access_token);
+  if (res.status === 401) {
+    const { data: fresh } = await supabase.auth.refreshSession();
+    if (fresh?.session?.access_token) res = await send(fresh.session.access_token);
+  }
+  return res;
+}
+
 // Talks to the Python agent at /api/agent (a Vercel function).
 // The user's Supabase session token goes along so the agent reads data as them.
 // onProgress(event) gets live updates while the agent works ({type: "status"|"step", label}).
 export async function askAgent(messages, onProgress) {
-  const { data } = await supabase.auth.getSession();
-  const token = data?.session?.access_token;
   let res;
   try {
-    res = await fetch("/api/agent", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/x-ndjson, application/json",
-        Authorization: `Bearer ${token || ""}`,
-      },
-      body: JSON.stringify({ messages }),
-    });
+    res = await agentFetch({ messages }, { Accept: "application/x-ndjson, application/json" });
   } catch {
     throw Object.assign(new Error("Can't reach the assistant. Check your internet connection."), { code: "network" });
   }
@@ -189,14 +196,9 @@ export async function readAttachment(file) {
     r.onerror = () => reject(new Error("Couldn't open the file."));
     r.readAsDataURL(file);
   });
-  const { data } = await supabase.auth.getSession();
   let res, body = null;
   try {
-    res = await fetch("/api/agent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data?.session?.access_token || ""}` },
-      body: JSON.stringify({ action: "read_attachment", name: file.name, data: String(dataUrl).split(",")[1] || "" }),
-    });
+    res = await agentFetch({ action: "read_attachment", name: file.name, data: String(dataUrl).split(",")[1] || "" });
     body = await res.json();
   } catch {
     throw new Error("Couldn't reach the Assistant to read the file.");
@@ -212,17 +214,11 @@ let syncRunning = null;
 export function syncKnowledge({ clientId, retryErrors, onProgress } = {}) {
   if (syncRunning && !clientId) return syncRunning; // one full sync at a time
   const run = (async () => {
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
     let total = { indexed: 0, removed: 0, failed: [] };
     for (let round = 0; round < 25; round++) {
       let res, body = null;
       try {
-        res = await fetch("/api/agent", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token || ""}` },
-          body: JSON.stringify({ action: "sync_knowledge", client_id: clientId || null, retry_errors: !!retryErrors }),
-        });
+        res = await agentFetch({ action: "sync_knowledge", client_id: clientId || null, retry_errors: !!retryErrors });
         body = await res.json();
       } catch {
         throw Object.assign(new Error("The knowledge base can't be reached here."), { code: res?.status === 404 ? "no_backend" : "network" });
