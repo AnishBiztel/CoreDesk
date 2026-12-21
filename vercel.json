@@ -2,7 +2,7 @@
   "functions": {
     "api/agent.py": {
       "maxDuration": 300,
-      "includeFiles": "api/_solution.py"
+      "includeFiles": "api/_*.py"
     }
   }
 }

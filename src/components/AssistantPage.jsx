@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit, lockSolutionSection } from "../lib/agentApi";
+import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit, lockSolutionSection, syncKnowledge } from "../lib/agentApi";
 import { uploadFile, logActivity } from "../lib/api";
 import { uid, downloadBlob } from "../lib/helpers";
 import {
@@ -189,6 +189,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       logActivity(c.id, userEmail, "solution_locked", `locked Problem spec v${row.version} "${a.title}" via Assistant`);
       logAssistantAudit({ action: "lock_problem_spec", clientId: c.id, input: { title: a.title, version: row.version }, result: `locked v${row.version}` });
       toast.success?.(`Spec locked · v${row.version}`, p.client_name || undefined);
+      syncKnowledge({ clientId: c.id }).catch(() => {});
     } catch (e) {
       setProposal(msg.id, p.id, { locking: false });
       toast.error("Couldn't lock the spec", e.message);
@@ -205,6 +206,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
           <div>
             <h1 className="page-title" style={{ fontSize: 20 }}>Assistant</h1>
             <div className="page-sub">Looks things up in CoreDesk, drafts emails and PRDs. Nothing changes or gets sent until you approve.</div>
+            <KnowledgeStatus />
           </div>
         </div>
         {!empty && (
@@ -301,6 +303,67 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
           <Send size={16} />
         </button>
       </form>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- knowledge base status */
+
+const KB_KEY = "cd.kb.status";
+const KB_EVERY_MS = 10 * 60 * 1000; // refresh at most every 10 minutes when the page opens
+
+function ago(iso) {
+  if (!iso) return "";
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+}
+
+// Keeps the knowledge base fresh: when the Assistant opens, new or changed files and notes are read in the background.
+function KnowledgeStatus() {
+  const [st, setSt] = useState(() => { try { return JSON.parse(localStorage.getItem(KB_KEY) || "null"); } catch { return null; } });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+
+  async function run(retryErrors = false) {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await syncKnowledge({ retryErrors, onProgress: (p) => setSt((s) => ({ ...s, progress: p.indexed, remaining: p.remaining })) });
+      const next = { totals: res.totals, at: new Date().toISOString() };
+      setSt(next);
+      localStorage.setItem(KB_KEY, JSON.stringify(next));
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!st?.at || Date.now() - new Date(st.at).getTime() > KB_EVERY_MS) run();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (err?.code === "no_backend" || err?.code === "network") return null; // local preview without the API
+  if (err) {
+    return (
+      <div className="as-kb as-kb-warn">
+        Knowledge base: {err.code === "no_table" ? <>not set up yet. Run <code>supabase-knowledge.sql</code> in Supabase.</> : err.message}
+        {err.code !== "no_table" && <button type="button" className="as-link" onClick={() => run()}>Try again</button>}
+      </div>
+    );
+  }
+  const t = st?.totals;
+  const errors = t?.errors || [];
+  return (
+    <div className="as-kb">
+      {busy
+        ? <>Knowledge base: reading new files and notes…{st?.progress ? ` ${st.progress} done` : ""}{st?.remaining ? `, ${st.remaining} to go` : ""}</>
+        : t ? <>Knowledge base: {t.files} file{t.files === 1 ? "" : "s"}{t.pdfs ? ` (${t.pdfs} PDF${t.pdfs === 1 ? "" : "s"})` : ""} and client notes · updated {ago(st.at)}</>
+          : <>Knowledge base: not read yet</>}
+      {!busy && errors.length > 0 && (
+        <span className="as-kb-err" title={errors.map((e) => `${e.title}: ${e.error}`).join("\n")}> · {errors.length} couldn't be read</span>
+      )}
+      {!busy && <button type="button" className="as-link" onClick={() => run(errors.length > 0)}>Update now</button>}
     </div>
   );
 }

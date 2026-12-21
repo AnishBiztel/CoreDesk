@@ -41,6 +41,11 @@ try:
 except Exception as _e:  # pragma: no cover
     print(f"[agent] solution tools unavailable: {_e}", file=sys.stderr)
     sol = None
+try:
+    import _knowledge as kbm
+except Exception as _e:  # pragma: no cover
+    print(f"[agent] knowledge base unavailable: {_e}", file=sys.stderr)
+    kbm = None
 
 SUPABASE_URL = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").rstrip("/")
 SUPABASE_ANON = os.environ.get("SUPABASE_ANON_KEY") or os.environ.get("VITE_SUPABASE_ANON_KEY") or ""
@@ -53,6 +58,8 @@ REASONING_MODEL = os.environ.get("AI_REASONING_MODEL") or ("claude-opus-5-5" if 
 # Last resort when the others are overloaded.
 BACKUP_MODEL = os.environ.get("AI_BACKUP_MODEL") or ("claude-haiku-5-5" if PROVIDER == "anthropic" else "gemini-flash-lite-latest")
 # Gemini "thinking" tokens for the fast model (-1 = model default). Small = quicker tool picks.
+EMBED_MODEL = os.environ.get("AI_EMBED_MODEL") or "gemini-embedding-001"
+READER_MODEL = os.environ.get("AI_READER_MODEL") or "gemini-flash-lite-latest"   # reads PDFs and images for the knowledge base
 FAST_THINKING_BUDGET = int(os.environ.get("AI_FAST_THINKING_BUDGET") or 512)
 NO_THINKING_CONFIG = set()
 MODEL_COOLDOWN = {}      # model -> monotonic time until which it's skipped (rate-limited / missing)
@@ -90,11 +97,11 @@ def _http(method, url, headers=None, body=None, timeout=HTTP_TIMEOUT):
         raise
 
 
-def _http_raw(url, headers, timeout=10):
+def _http_raw(url, headers, timeout=10, max_bytes=None):
     """GET bytes (file downloads). Returns None on any failure."""
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
-            return r.read(MAX_FILE_BYTES + 1)
+            return r.read((max_bytes or MAX_FILE_BYTES) + 1)
     except Exception:
         return None
 
@@ -135,21 +142,34 @@ class Data:
         self.s = supa
         self._clients = None
         self._products = None
-        self._corpus = None
+        self._corpus = {}
+        self._kb_ready = None
         self._lock = threading.Lock()
 
     def prefetch(self):
-        """Load clients and products together at the start instead of one after the other."""
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            a, b = pool.submit(self.clients), pool.submit(self.products)
-            a.result(), b.result()
+        """Load clients, products and the knowledge-base check together instead of one after the other."""
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            a, b, k = pool.submit(self.clients), pool.submit(self.products), pool.submit(self.kb)
+            a.result(), b.result(), k.result()
 
-    def corpus(self):
+    def corpus(self, files=True):
         # Built once per request and shared by every search (parallel tool calls included).
+        # files=False: notes and records only — used when file text comes from the knowledge base.
         with self._lock:
-            if self._corpus is None:
-                self._corpus = Corpus(self)
-            return self._corpus
+            if files not in self._corpus:
+                self._corpus[files] = Corpus(self, files=files)
+            return self._corpus[files]
+
+    def kb(self):
+        """The knowledge base (meaning search), or None until it's set up and filled."""
+        if self._kb_ready is None:
+            k = make_kb(self.s)
+            try:
+                self._kb_ready = k if (k and k.ready()) else False
+            except Exception as e:
+                print(f"[agent] knowledge base check failed: {e}", file=sys.stderr)
+                self._kb_ready = False
+        return self._kb_ready or None
 
     def products(self):
         if self._products is None:
@@ -261,7 +281,9 @@ FILE_TEXT_CACHE = {}   # storage path -> extracted text; kept while the function
 
 
 def _strip_xml(s):
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s)).strip()
+    """Tags out; spaces squeezed; line breaks kept (they mark paragraphs, which chunking uses)."""
+    s = re.sub(r"[ \t\r\f\v]+", " ", re.sub(r"<[^>]+>", " ", s))
+    return re.sub(r" ?\n[ \n]*", "\n", s).strip()
 
 
 def file_text(name, raw):
@@ -277,7 +299,7 @@ def file_text(name, raw):
                                    key=lambda p: int(re.findall(r"\d+", p)[-1]))
                 else:
                     parts = [p for p in z.namelist() if p == "xl/sharedStrings.xml"]
-                xml = " ".join(z.read(p).decode("utf-8", "ignore").replace("</w:p>", "\n").replace("</a:p>", "\n") for p in parts)
+                xml = " ".join(z.read(p).decode("utf-8", "ignore").replace("</w:p>", "\n").replace("</a:p>", "\n").replace("</si>", "\n") for p in parts)
                 return html.unescape(_strip_xml(xml))
         text = raw.decode("utf-8", "ignore").lstrip("﻿")
         if n.endswith((".html", ".htm", ".doc")):
@@ -290,10 +312,17 @@ def file_text(name, raw):
         return ""
 
 
+def make_kb(supa):
+    if not (kbm and GEMINI_KEY and SUPABASE_URL):
+        return None
+    return kbm.KnowledgeBase(supa, _http, _http_raw, SUPABASE_URL, GEMINI_KEY, file_text,
+                             embed_model=EMBED_MODEL, reader_model=READER_MODEL)
+
+
 class Corpus:
     """All free text in CoreDesk, split into small searchable passages, each tied to a client and a field."""
 
-    def __init__(self, data):
+    def __init__(self, data, files=True):
         self.data = data
         self.docs = []
         cs = data.clients()
@@ -305,7 +334,7 @@ class Corpus:
             f_comments = pool.submit(data.s.select, "comments", "select=client_id,user_email,body,created_at&order=created_at.desc&limit=3000")
             f_activity = pool.submit(data.s.select, "client_activity", "select=client_id,user_email,detail,created_at&order=created_at.desc&limit=3000")
             f_hw = pool.submit(data.s.select, "hardware_items", "select=name,model,vendor_note,status,client_id")
-            f_files = pool.submit(self._load_files, cs[:60], ids)
+            f_files = pool.submit(self._load_files, cs[:60], ids) if files else None
             for c in cs:
                 cid, name = c["id"], ids[c["id"]]
                 add("Summary", name, cid, f"{name} · Summary", c.get("overview"))
@@ -338,7 +367,7 @@ class Corpus:
                 cid = h.get("client_id")
                 add("Hardware", ids.get(cid) or "", cid if cid in ids else None, f"Hardware: {h.get('name') or ''} {h.get('model') or ''}".strip(),
                     f"{h.get('name') or ''} {h.get('model') or ''} [{h.get('status') or ''}] {h.get('vendor_note') or ''}")
-            for row in f_files.result():
+            for row in (f_files.result() if f_files else []):
                 add(*row)
 
     def _add(self, kind, client, client_id, title, text, when=None):
@@ -458,13 +487,13 @@ READ_TOOLS = [
     },
     {
         "name": "search_coredesk",
-        "description": "Search ALL free text in CoreDesk: client summaries, gathering Q&A, specs, issues, deployment notes, live support actions, comments, activity log, hardware notes and the text of files uploaded to clients (Word, PowerPoint, Excel, text; not PDFs yet). Matches exact words, names, part numbers and codes. Use it for 'what has X said about Y', finding mentions, or before answering anything detailed. Run several searches with different words if the first finds little.",
+        "description": "Search ALL free text in CoreDesk by meaning AND exact words: client summaries, gathering Q&A, specs, issues, deployment notes, live support actions, comments, activity log, hardware notes, locked Solution files, and the content of files uploaded to clients (PDF reports, Word, PowerPoint, Excel, photos). Finds related wording too ('glare' for 'reflection'), plus exact names, part numbers and codes. Use it for 'what has X said about Y', what a report says, finding mentions, or before answering anything detailed. Run 2-3 searches with different wording if the first finds little.",
         "parameters": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Keywords, e.g. 'lighting reflective' or a part number"},
                 "client": {"type": "string", "description": "Optional client or department name to search within"},
-                "kinds": {"type": "array", "items": {"type": "string", "enum": ["Summary", "Client record", "Gathering", "Spec", "Issue", "Deployment step", "Live support", "Comment", "Activity", "Hardware", "File"]},
+                "kinds": {"type": "array", "items": {"type": "string", "enum": ["Summary", "Client record", "Gathering", "Spec", "Issue", "Deployment step", "Live support", "Comment", "Activity", "Hardware", "File", "Solution file"]},
                           "description": "Optional: only these kinds of text"},
             },
             "required": ["query"],
@@ -711,6 +740,27 @@ def build_dashboard(data, args):
     }
 
 
+def deep_search(data, query, kinds_lower, kinds, ids):
+    """Meaning + word search over the knowledge base, merged with a live word search of notes
+    (so edits made since the last sync still show up). Falls back to the old word-only search."""
+    kb = data.kb()
+    if kb:
+        terms = [t for t in re.findall(r"[\w.\-/]+", query.lower()) if len(t) > 1 and t not in STOPWORDS]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_kb = pool.submit(kbm._safe, kb.search, query, terms, ids, kinds or None, 12)
+            f_kw = pool.submit(lambda: data.corpus(files=False).search(query, kinds_lower, ids))
+            (rows, err), live = f_kb.result(), f_kw.result()
+        if err is None:
+            labels = {c["id"]: data.label(c) for c in data.clients()}
+            found = [{"kind": r.get("kind"), "client": labels.get(r.get("client_id"), ""), "client_id": r.get("client_id"),
+                      "title": r.get("title"), "when": r.get("source_when"), "text": r.get("content") or "",
+                      "snippet": r.get("content") or ""} for r in rows
+                     if not r.get("client_id") or r.get("client_id") in labels]
+            return kbm.merge_hits(found, live, limit=12)
+        print(f"[agent] knowledge search failed, using word search: {err}", file=sys.stderr)
+    return data.corpus().search(query, kinds_lower, ids)
+
+
 def run_read_tool(data, name, args, src):
     if name == "search_coredesk":
         ids = None
@@ -720,10 +770,10 @@ def run_read_tool(data, name, args, src):
                 return {"error": f"No client matches '{args['client']}'. Use list_clients to see names."}
             ids = {c["id"] for c in found}
         kinds = {k.lower() for k in (args.get("kinds") or [])}
-        hits = data.corpus().search(args.get("query"), kinds, ids)
+        hits = deep_search(data, args.get("query") or "", kinds, args.get("kinds"), ids)
         if not hits:
             return {"results": [], "note": "Nothing in CoreDesk matches. Try other words, or say it isn't recorded and suggest asking the client."}
-        return {"results": [{"source": src.add(h["kind"], h["title"], h["client_id"], h["client"], h["snippet"]),
+        return {"results": [{"source": src.add(h["kind"], h["title"], h["client_id"], h["client"], h["snippet"][:600]),
                              "kind": h["kind"], "client": h["client"], "where": h["title"], "when": h["when"], "text": h["snippet"]}
                             for h in hits]}
 
@@ -1242,6 +1292,7 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._send(200, {"ok": True, "provider": PROVIDER, "model": MODEL, "reasoning_model": REASONING_MODEL,
                          "solution_tools": [t["name"] for t in SOLUTION_TOOLS],
+                         "knowledge_base": bool(kbm and GEMINI_KEY), "embed_model": EMBED_MODEL,
                          "configured": bool(GEMINI_KEY if PROVIDER == "gemini" else ANTHROPIC_KEY) and bool(SUPABASE_URL and SUPABASE_ANON)})
 
     def do_POST(self):
@@ -1264,6 +1315,8 @@ class handler(BaseHTTPRequestHandler):
             if length > 400_000:
                 return self._send(413, {"error": "too_large", "message": "Conversation too long — start a new chat."})
             payload = json.loads(self.rfile.read(length) or b"{}")
+            if payload.get("action") == "sync_knowledge":
+                return self._send(200, run_sync(supa, user.get("email") or "", payload))
             history = payload.get("messages") or []
             if not history or history[-1].get("role") != "user":
                 return self._send(400, {"error": "bad_request", "message": "Send the conversation ending with a user message."})
@@ -1296,6 +1349,29 @@ class handler(BaseHTTPRequestHandler):
         except Exception as e:
             code, payload = _error_payload(e)
             emit({"type": "error", "status": code, **payload})
+
+
+def run_sync(supa, email, payload):
+    """Bring the knowledge base up to date (all clients, or one). Time-boxed: the browser calls again while done is false."""
+    kb = make_kb(supa)
+    if not kb:
+        return {"error": "no_embeddings", "message": "The knowledge base needs GEMINI_API_KEY on Vercel."}
+    if not kb.table_exists():
+        return {"error": "no_table", "message": "The knowledge base isn't set up yet. Run supabase-knowledge.sql in Supabase → SQL Editor."}
+    data = Data(supa)
+    clients = data.clients()
+    cid = payload.get("client_id")
+    if cid:
+        clients = [c for c in clients if c.get("id") == cid]
+        if not clients:
+            return {"error": "not_found", "message": "Client not found."}
+    budget = min(max(float(payload.get("budget") or 100), 10), 240)
+    t0 = time.monotonic()
+    stats = kb.sync(clients, data.label, email, t0 + budget, retry_errors=bool(payload.get("retry_errors")), scope_client=cid)
+    stats["totals"] = kb.totals()
+    stats["ms"] = int((time.monotonic() - t0) * 1000)
+    print(f"[agent] knowledge sync: {json.dumps({k: v for k, v in stats.items() if k != 'totals'})[:500]}", file=sys.stderr)
+    return stats
 
 
 def _error_payload(e):

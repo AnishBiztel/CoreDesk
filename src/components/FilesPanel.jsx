@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { FileText, Upload, Download, Trash2 } from "../lib/icons";
 import { listFiles, uploadFile, getFileUrl, deleteFile } from "../lib/api";
 import { logActivity } from "../lib/api";
+import { syncKnowledge } from "../lib/agentApi";
 import { useToast } from "./Toast";
 import { useConfirm } from "./ConfirmDialog";
 
@@ -47,6 +48,7 @@ export default function FilesPanel({ clientId, userEmail }) {
         await logActivity(clientId, userEmail, "file_uploaded", `attached a file (${file.name})`);
       }
       await load();
+      syncKnowledge({ clientId }).catch(() => {}); // the Assistant reads the new file in the background
     } catch (e) {
       toast.error("Upload failed", e.message, () => handleFiles(fileList));
     } finally {
@@ -70,6 +72,7 @@ export default function FilesPanel({ clientId, userEmail }) {
       await deleteFile(clientId, name);
       await logActivity(clientId, userEmail, "file_deleted", `removed a file (${name})`);
       load();
+      syncKnowledge({ clientId }).catch(() => {}); // and forgets the deleted one
     } catch (e) {
       toast.error("Couldn't delete file", e.message, () => handleDelete(name));
     }

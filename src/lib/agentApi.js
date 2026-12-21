@@ -177,3 +177,40 @@ export async function listSolutionSections(clientId) {
   }
   return data || [];
 }
+
+// ---------- Knowledge base (Stage 3) ----------
+// Reads new or changed files and notes into the Assistant's knowledge base (chunks + embeddings in Supabase).
+// The server works in time-boxed rounds; we keep calling until it says done.
+let syncRunning = null;
+export function syncKnowledge({ clientId, retryErrors, onProgress } = {}) {
+  if (syncRunning && !clientId) return syncRunning; // one full sync at a time
+  const run = (async () => {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    let total = { indexed: 0, removed: 0, failed: [] };
+    for (let round = 0; round < 25; round++) {
+      let res, body = null;
+      try {
+        res = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token || ""}` },
+          body: JSON.stringify({ action: "sync_knowledge", client_id: clientId || null, retry_errors: !!retryErrors }),
+        });
+        body = await res.json();
+      } catch {
+        throw Object.assign(new Error("The knowledge base can't be reached here."), { code: res?.status === 404 ? "no_backend" : "network" });
+      }
+      if (!res.ok || body?.error) throw Object.assign(new Error(body?.message || "Knowledge base update failed"), { code: body?.error || "failed" });
+      total = { ...body, indexed: total.indexed + body.indexed, removed: total.removed + body.removed, failed: [...total.failed, ...(body.failed || [])] };
+      onProgress?.(total);
+      if (body.done) return total;
+      if (body.rate_limited) await new Promise((r) => setTimeout(r, 30000));
+    }
+    return total;
+  })();
+  if (!clientId) {
+    syncRunning = run;
+    run.finally(() => { syncRunning = null; });
+  }
+  return run;
+}
