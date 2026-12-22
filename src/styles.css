@@ -2546,10 +2546,8 @@ button.sf-step:disabled { cursor: default; }
 .cs-open:disabled { cursor: default; }
 .cs-title { font-size: 12.5px; line-height: 1.35; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-sub { font-size: 11px; color: var(--muted-2); line-height: 1.3; }
-.cs-actions { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: none; align-items: center;
-              background: inherit; padding-left: 8px; }
-.cs-item:hover .cs-actions, .cs-item:focus-within .cs-actions { display: flex; background: var(--panel-2); border-radius: var(--radius-sm); }
-.cs-item.is-active:hover .cs-actions { background: var(--accent-soft); }
+.cs-actions { display: none; flex: 0 0 auto; align-items: center; gap: 0; padding-right: 4px; }
+.cs-item:hover .cs-actions, .cs-item:focus-within .cs-actions { display: flex; }
 .cs-actions .icon-btn { width: 24px; height: 24px; color: var(--muted); }
 .cs-actions .icon-btn:hover { color: var(--ink); }
 .cs-actions .icon-btn.danger:hover { color: var(--red); }
