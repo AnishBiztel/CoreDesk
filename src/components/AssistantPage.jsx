@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit, lockSolutionSection, syncKnowledge, readAttachment,
   addLesson, saveExample, recordCorrection, sendFeedback,
+  listChats, loadChat, saveChat, updateChat, deleteChat, relatedChats,
 } from "../lib/agentApi";
+import ChatSidebar from "./ChatSidebar";
+import { useConfirm } from "./ConfirmDialog";
 import { uploadFile, logActivity } from "../lib/api";
 import { uid, downloadBlob } from "../lib/helpers";
 import {
-  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon, ChevronDown, Cpu, FileText, Attach,
+  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon, ChevronDown, Cpu, FileText, Attach, History,
 } from "../lib/icons";
 import { useToast } from "./Toast";
 import AssistantDashboard from "./AssistantDashboard";
@@ -40,6 +43,43 @@ const clone = (v) => JSON.parse(JSON.stringify(v ?? {}));
 
 function storageKey(email) {
   return "cd.assistant." + (email || "me");
+}
+
+function chatKey(email) {
+  return "cd.assistant.chat." + (email || "me");
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// A chat's title: the first question, shortened.
+function autoTitle(messages) {
+  const first = messages.find((m) => m.role === "user" && !m.context)?.text || messages.find((m) => m.role === "user")?.text || "";
+  const line = first.replace(/^\[Attached file: ([^\]—]+)[^\]]*\]\s*/, "$1: ").replace(/\s+/g, " ").trim();
+  return line.length > 60 ? line.slice(0, 57).replace(/\s+\S*$/, "") + "…" : line || "New chat";
+}
+
+// Which clients a chat is about: clients on its cards and sources, and clients named in the questions.
+function chatClients(messages, clients) {
+  const ids = new Set();
+  messages.forEach((m) => {
+    (m.proposals || []).forEach((p) => p.args?.client_id && ids.add(p.args.client_id));
+    (m.sources || []).forEach((s) => s.client_id && ids.add(s.client_id));
+    if (m.role === "user") {
+      const t = (m.text || "").toLowerCase();
+      (clients || []).forEach((c) => { if (c.name && c.name.length >= 3 && t.includes(c.name.toLowerCase())) ids.add(c.id); });
+    }
+  });
+  return [...ids].filter((x) => UUID_RE.test(String(x))).slice(0, 20);
+}
+
+// Plain text of an earlier chat, to bring into this one.
+function chatAsContext(row) {
+  const lines = (row.messages || []).filter((m) => !m.error && (m.text || "").trim()).slice(-14)
+    .map((m) => `${m.role === "user" ? "Me" : "Assistant"}: ${historyText(m).slice(0, 1500)}`);
+  let text = lines.join("\n\n");
+  if (text.length > 9000) text = "…" + text.slice(-9000);
+  const when = new Date(row.updated_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return `[Brought in from an earlier chat: "${row.title}" · ${when}]\n${text}\n[End of the earlier chat]`;
 }
 
 function firstName(email) {
@@ -91,11 +131,129 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
   const inputRef = useRef(null);
   const fileRef = useRef(null);
   const [attach, setAttach] = useState(null); // { file, clientId } waiting to go out with the next message
+  const confirmDialog = useConfirm();
+  // Saved chats: the open chat's id and name, the list on the left, and chats related to this one.
+  const [chatId, setChatId] = useState(() => {
+    const saved = localStorage.getItem(chatKey(userEmail));
+    return saved && UUID_RE.test(saved) ? saved : uid();
+  });
+  const [meta, setMeta] = useState({ title: "", titleLocked: false });
+  const [chats, setChats] = useState(null);
+  const [chatsError, setChatsError] = useState(null);
+  const [search, setSearch] = useState("");
+  const [related, setRelated] = useState([]);
+  const [sideOpen, setSideOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 1100);
+  const saveTimer = useRef(null);
+  const loadedRef = useRef(null); // the messages of a chat just opened: no need to save them back
   const clientsById = useMemo(() => Object.fromEntries((clients || []).map((c) => [c.id, c])), [clients]);
 
   useEffect(() => {
     try { localStorage.setItem(storageKey(userEmail), JSON.stringify(messages.slice(-40))); } catch { /* storage full or blocked */ }
   }, [messages, userEmail]);
+
+  useEffect(() => { try { localStorage.setItem(chatKey(userEmail), chatId); } catch { /* blocked */ } }, [chatId, userEmail]);
+
+  // The chat list (searched on the server after a short pause while typing).
+  const refreshChats = (q = search) => listChats(q).then((rows) => { setChats(rows); setChatsError(null); })
+    .catch((e) => { setChatsError(e); setChats([]); });
+  useEffect(() => {
+    const t = setTimeout(() => refreshChats(search), search ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Save the open chat a moment after it changes (not while the Assistant is still answering).
+  useEffect(() => {
+    if (busy || !messages.length || chatsError?.code === "no_table" || messages === loadedRef.current) return;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      const title = meta.titleLocked ? meta.title : autoTitle(messages);
+      const row = {
+        id: chatId, client_ids: chatClients(messages, clients), messages: messages.slice(-300),
+        message_count: messages.filter((m) => !m.context).length,
+        search_text: messages.map((m) => m.text || "").join("\n").slice(0, 60000),
+        ...(meta.titleLocked ? {} : { title }),
+      };
+      try {
+        const saved = await saveChat(row);
+        setChats((cs) => {
+          const others = (cs || []).filter((c) => c.id !== chatId);
+          const prev = (cs || []).find((c) => c.id === chatId);
+          const item = { ...(prev || {}), id: chatId, title, client_ids: row.client_ids, message_count: row.message_count, updated_at: saved.updated_at, pinned: prev?.pinned || false };
+          return search ? cs : [item, ...others].sort((a, b) => (b.pinned - a.pinned) || (b.updated_at > a.updated_at ? 1 : -1));
+        });
+        if (row.message_count >= 2) relatedChats(chatId).then(setRelated).catch(() => {});
+      } catch (e) {
+        if (e.code === "no_table") setChatsError(e);
+        else console.warn("[chats] not saved:", e.message);
+      }
+    }, 900);
+    return () => clearTimeout(saveTimer.current);
+  }, [messages, busy, chatId, meta]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function newChat() {
+    if (busy) return;
+    setChatId(uid());
+    setMessages([]);
+    setMeta({ title: "", titleLocked: false });
+    setRelated([]);
+    setAttach(null);
+    if (window.innerWidth <= 1100) setSideOpen(false);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  }
+
+  async function openChat(id) {
+    if (busy || id === chatId) return;
+    try {
+      const row = await loadChat(id);
+      setChatId(row.id);
+      loadedRef.current = row.messages || [];
+      setMessages(loadedRef.current);
+      setMeta({ title: row.title, titleLocked: !!row.title_locked });
+      setRelated([]);
+      relatedChats(row.id).then(setRelated).catch(() => {});
+      if (window.innerWidth <= 1100) setSideOpen(false);
+    } catch (e) {
+      toast.error("Couldn't open the chat", e.message);
+    }
+  }
+
+  async function renameChat(id, title) {
+    try {
+      await updateChat(id, { title, title_locked: true });
+      setChats((cs) => (cs || []).map((c) => (c.id === id ? { ...c, title, title_locked: true } : c)));
+      if (id === chatId) setMeta({ title, titleLocked: true });
+    } catch (e) { toast.error("Couldn't rename it", e.message); }
+  }
+
+  async function pinChat(c) {
+    try {
+      await updateChat(c.id, { pinned: !c.pinned });
+      refreshChats();
+    } catch (e) { toast.error("Couldn't pin it", e.message); }
+  }
+
+  async function removeChat(c) {
+    if (!(await confirmDialog(`Delete the chat "${c.title}"? This can't be undone.`))) return;
+    try {
+      await deleteChat(c.id);
+      setChats((cs) => (cs || []).filter((x) => x.id !== c.id));
+      setRelated((rs) => rs.filter((x) => x.id !== c.id));
+      if (c.id === chatId) newChat();
+    } catch (e) { toast.error("Couldn't delete it", e.message); }
+  }
+
+  // Continue an earlier discussion here: its conversation becomes context for the next question.
+  async function bringIn(r) {
+    try {
+      const row = await loadChat(r.id);
+      setMessages((ms) => [...ms, { id: uid(), role: "user", context: true, contextTitle: row.title, contextCount: row.message_count, text: chatAsContext(row) }]);
+      setRelated((rs) => rs.filter((x) => x.id !== r.id));
+      toast.success?.("Brought in", `"${row.title}" is now part of this chat. Ask your next question.`);
+      setTimeout(() => inputRef.current?.focus(), 0);
+    } catch (e) {
+      toast.error("Couldn't bring it in", e.message);
+    }
+  }
 
   // Arriving from a client's Solution tab: put their request in the box, ready to send or edit.
   useEffect(() => {
@@ -166,7 +324,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       const history = next.filter((m) => !m.error).map((m) => ({ role: m.role, text: historyText(m) }));
       const res = await askAgent(history, (ev) => setProgress((p) => (
         ev.type === "step" ? { ...p, steps: [...p.steps, ev.label] } : { ...p, status: ev.label || p.status }
-      )));
+      )), chatId);
       setMessages((ms) => [...ms, {
         id: uid(), role: "assistant", text: res.reply || "", steps: res.steps || [],
         proposals: (res.proposals || []).map((p) => ({ ...p, id: uid(), state: "pending", original: clone(p.args) })),
@@ -324,9 +482,21 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
   const empty = messages.length === 0;
 
   return (
+    <div className={"as-shell" + (sideOpen ? " side-open" : "")}>
+    <ChatSidebar
+      chats={chats} activeId={chatId} search={search} onSearch={setSearch}
+      onOpen={openChat} onNew={newChat} onRename={renameChat} onPin={pinChat} onDelete={removeChat}
+      related={related} onBringIn={bringIn} error={chatsError} clientsById={clientsById} busy={busy}
+      open={sideOpen} onClose={() => setSideOpen(false)}
+    />
+    {sideOpen && <div className="cs-backdrop" onClick={() => setSideOpen(false)} />}
     <div className="as-page">
       <div className="as-head">
         <div className="as-head-title">
+          <button type="button" className="btn btn-ghost btn-sm as-chats-btn" onClick={() => setSideOpen((o) => !o)}
+            aria-label={sideOpen ? "Hide chats" : "Show chats"} title={sideOpen ? "Hide chats" : "Show saved chats"}>
+            <History size={16} />
+          </button>
           <ColorIcon name="bot" size={26} />
           <div>
             <h1 className="page-title" style={{ fontSize: 20 }}>Assistant</h1>
@@ -335,7 +505,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
           </div>
         </div>
         {!empty && (
-          <button type="button" className="btn btn-sm" onClick={() => setMessages([])}>
+          <button type="button" className="btn btn-sm" onClick={newChat} disabled={busy} title="Start a new chat (this one stays saved)">
             <Plus size={14} /> New chat
           </button>
         )}
@@ -357,7 +527,13 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
 
         {messages.map((m) => (
           <div key={m.id} className={"as-msg " + (m.role === "user" ? "as-user" : "as-bot")}>
-            {m.role === "user" ? (
+            {m.role === "user" && m.context ? (
+              <div className="as-context" title={m.text.slice(0, 600)}>
+                <History size={13} /> Brought in from an earlier chat: <b>{m.contextTitle}</b>
+                {m.contextCount ? <span> · {m.contextCount} messages</span> : null}
+                <button type="button" className="as-link" onClick={() => setMessages((ms) => ms.filter((x) => x.id !== m.id))}>Remove</button>
+              </div>
+            ) : m.role === "user" ? (
               <div className="as-bubble">{m.text}</div>
             ) : m.error ? (
               <div className="as-error">
@@ -375,7 +551,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
                 {m.text && <CitedAnswer text={m.text} sources={m.sources} lookedAt={m.lookedAt} clientsById={clientsById} onOpenClient={onOpenClient} />}
                 <div className="as-meta">
                   {m.ms > 0 && <span className="as-time">Answered in {(m.ms / 1000).toFixed(1)}s</span>}
-                  <AnswerFeedback m={m} question={[...messages.slice(0, messages.indexOf(m))].reverse().find((x) => x.role === "user")?.text}
+                  <AnswerFeedback m={m} question={[...messages.slice(0, messages.indexOf(m))].reverse().find((x) => x.role === "user" && !x.context)?.text}
                     onRated={(patch) => setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, ...patch } : x)))} />
                 </div>
                 {m.proposals?.map((p) => p.type === "dashboard" ? (
@@ -456,6 +632,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
           <Send size={16} />
         </button>
       </form>
+    </div>
     </div>
   );
 }

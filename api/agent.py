@@ -612,6 +612,19 @@ READ_TOOLS = [
     },
 ]
 
+PAST_CHATS_TOOL = {
+    "name": "search_past_chats",
+    "description": "Search the user's OWN earlier Assistant conversations (saved chats) by words. Use it when the user refers to an "
+                   "earlier discussion ('what did we decide last week about lighting?', 'continue our brainstorm on Ather', "
+                   "'like we discussed before'). Returns matching chats with dates and the relevant passages.",
+    "parameters": {
+        "type": "object",
+        "properties": {"query": {"type": "string", "description": "Keywords, e.g. 'dome light glare' or 'Ather pricing'"}},
+        "required": ["query"],
+    },
+}
+READ_TOOLS.append(PAST_CHATS_TOOL)
+
 ACTION_TOOLS = [
     {
         "name": "draft_email",
@@ -957,7 +970,49 @@ def read_file(data, args, src):
             "text": text, **({"note": f"Only the first {FILE_READ_LIMIT} characters are included."} if cut else {})}
 
 
+def search_past_chats(data, args, src):
+    uid = getattr(data.s, "uid", None)
+    q = re.sub(r"\s+", " ", str(args.get("query") or "")).strip()[:200]
+    if not uid or not q:
+        return {"chats": [], "note": "Nothing to search."}
+    query = (f"select=id,title,updated_at,search_text&user_id=eq.{uid}&order=updated_at.desc&limit=6"
+             f"&fts=wfts(english).{urllib.parse.quote(q)}")
+    current = getattr(data.s, "chat_id", None)
+    if current and re.fullmatch(r"[0-9a-fA-F-]{36}", str(current)):
+        query += f"&id=neq.{current}"
+    rows = data.s.select("agent_chats", query)
+    if not rows:
+        return {"chats": [], "note": "No earlier chat mentions that. Saved chats need supabase-chats.sql."}
+    words = [w for w in re.findall(r"\w{3,}", q.lower())]
+    out = []
+    for r in rows:
+        text = r.get("search_text") or ""
+        low = text.lower()
+        # The passages where the most different search words appear together (not just the first mention).
+        spots = sorted({m.start() for w in words for m in re.finditer(re.escape(w), low)})[:300]
+        scored = []
+        for p_ in spots:
+            win = low[max(0, p_ - 300):p_ + 700]
+            scored.append((sum(1 for w in set(words) if w in win), -p_, p_))
+        passages, taken = [], []
+        for _, _, p_ in sorted(scored, reverse=True):
+            if any(abs(p_ - t) < 900 for t in taken):
+                continue
+            taken.append(p_)
+            a = max(0, p_ - 300)
+            passages.append(("…" if a else "") + text[a:p_ + 700].strip() + "…")
+            if len(passages) == 2:
+                break
+        passages = passages or [text[:900]]
+        out.append({"source": src.add("Past chat", f"Earlier chat · {r.get('title') or 'Untitled'} ({str(r.get('updated_at') or '')[:10]})",
+                                      None, None, passages[0][:400]),
+                    "title": r.get("title"), "date": str(r.get("updated_at") or "")[:10], "passages": passages})
+    return {"chats": out, "note": "These are the user's own earlier conversations; cite them like other sources."}
+
+
 def run_read_tool(data, name, args, src):
+    if name == "search_past_chats":
+        return search_past_chats(data, args, src)
     if name == "read_file":
         return read_file(data, args, src)
     if name == "search_coredesk":
@@ -1181,6 +1236,7 @@ How to work:
 - Architecture (you are the Architect: "design the system", "architecture", "block diagram", "what hardware connects to what"): call get_solution_file, get_client and vision_calculator (with the spec's numbers) together, then draft_architecture. Build on the locked Problem spec; if there's none, say so and suggest locking one first (you may still draft, marked as provisional). Include lighting, triggering, the AI computer, the OK/NG path (PLC / reject / HMI) and where results are stored. Use generic hardware classes, not vendor part numbers, unless CoreDesk records them. If it returns errors, fix and call again. In your reply, give 2-4 lines on the design and repeat any warnings from its checks; tell the user it needs 'Lock architecture'.
 - Past approved work: before draft_problem_spec, draft_architecture, or a proposal / PRD / POC plan with write_document, call find_past_examples (in the same turn as your other lookups) and follow the structure, depth and style of what BIZTEL approved before. Never copy another client's facts into this client's work.
 - Learning: when the user corrects you, or states a rule, preference or BIZTEL practice that should apply to future work (not a one-off fact about one client), fix the work AND call propose_lesson with one short, general, actionable sentence. Don't propose a lesson that's already in the list below. Client facts go to update_client / update_gathering instead.
+- Earlier chats: a message starting "[Brought in from an earlier chat: …]" carries that conversation — build on it and continue the thinking. When the user refers to something discussed before that isn't in this chat, call search_past_chats.
 - If something important is missing, say what and suggest the question to ask.
 - Replies in chat: short, plain, skimmable. Today is {date.today().isoformat()}.""" + (f"\n\n{lessons_text}" if lessons_text else "")
 
@@ -1270,7 +1326,16 @@ def to_provider_history(history):
     # Both APIs want the conversation to start with the user.
     while out and out[0]["role"] != "user":
         out.pop(0)
-    return out
+    merged = []
+    for m in out:  # two turns from the same side in a row (e.g. an earlier chat brought in) become one
+        if merged and merged[-1]["role"] == m["role"]:
+            if PROVIDER == "anthropic":
+                merged[-1]["content"] += "\n\n" + m["content"]
+            else:
+                merged[-1]["parts"][0]["text"] += "\n\n" + m["parts"][0]["text"]
+        else:
+            merged.append(m)
+    return merged
 
 
 def run_agent(supa, user_email, history, started=None, emit=None):
@@ -1574,6 +1639,7 @@ def _step_label(name, args, data):
         "draft_architecture": "Drew the system architecture",
         "find_past_examples": f"Looked at past approved {(lrn.EXAMPLE_KINDS.get(args.get('kind')) or 'work').lower() if lrn else 'work'}",
         "propose_lesson": "Suggested a lesson to remember",
+        "search_past_chats": f"Looked through earlier chats for '{args.get('query') or ''}'",
     }.get(name, name)
 
 
@@ -1608,6 +1674,8 @@ class handler(BaseHTTPRequestHandler):
             token = auth[7:] if auth.lower().startswith("bearer ") else ""
             supa = Supa(token)
             user = supa.user() if token else None
+            if user:
+                supa.uid = user.get("id")
             if not user:
                 why = getattr(supa, "auth_problem", "") or ("no token sent" if not token else "")
                 print(f"[agent] auth failed (token present: {bool(token)}): {why}", file=sys.stderr)
@@ -1626,6 +1694,7 @@ class handler(BaseHTTPRequestHandler):
             if length > 800_000:
                 return self._send(413, {"error": "too_large", "message": "Conversation too long — start a new chat."})
             history = payload.get("messages") or []
+            supa.chat_id = payload.get("chat_id")
             if not history or history[-1].get("role") != "user":
                 return self._send(400, {"error": "bad_request", "message": "Send the conversation ending with a user message."})
 

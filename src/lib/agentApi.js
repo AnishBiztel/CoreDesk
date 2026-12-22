@@ -20,10 +20,10 @@ async function agentFetch(payload, extraHeaders = {}) {
 // Talks to the Python agent at /api/agent (a Vercel function).
 // The user's Supabase session token goes along so the agent reads data as them.
 // onProgress(event) gets live updates while the agent works ({type: "status"|"step", label}).
-export async function askAgent(messages, onProgress) {
+export async function askAgent(messages, onProgress, chatId) {
   let res;
   try {
-    res = await agentFetch({ messages }, { Accept: "application/x-ndjson, application/json" });
+    res = await agentFetch({ messages, chat_id: chatId || null }, { Accept: "application/x-ndjson, application/json" });
   } catch {
     throw Object.assign(new Error("Can't reach the assistant. Check your internet connection."), { code: "network" });
   }
@@ -370,4 +370,55 @@ export async function loadLearning() {
 export async function deleteLearningRow(table, id) {
   const { error } = await supabase.from(table).delete().eq("id", id);
   if (error) throw error;
+}
+
+// ---------- Saved chats (supabase-chats.sql) ----------
+// Every conversation is saved to Supabase: on every device, searchable, reopenable, with related chats.
+// Each person sees only their own chats.
+
+const CHAT_LIST_COLS = "id, title, title_locked, client_ids, pinned, message_count, updated_at";
+
+function chatError(error) {
+  const missing = /agent_chats|does not exist|schema cache|not find/i.test(error?.message || "");
+  return Object.assign(new Error(missing ? "Saved chats aren't set up yet." : error?.message || "Couldn't load chats"), { code: missing ? "no_table" : "db" });
+}
+
+export async function listChats(search = "") {
+  let q = supabase.from("agent_chats").select(CHAT_LIST_COLS);
+  const { data: auth } = await supabase.auth.getUser();
+  if (auth?.user?.id) q = q.eq("user_id", auth.user.id); // admins can read everyone's; the list shows your own
+  if (search.trim()) q = q.textSearch("fts", search.trim(), { type: "websearch", config: "english" });
+  const { data, error } = await q.order("pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(300);
+  if (error) throw chatError(error);
+  return data || [];
+}
+
+export async function loadChat(id) {
+  const { data, error } = await supabase.from("agent_chats").select("*").eq("id", id).single();
+  if (error) throw chatError(error);
+  return data;
+}
+
+export async function saveChat(chat) {
+  const { data: auth } = await supabase.auth.getUser();
+  const row = { ...chat, user_email: auth?.user?.email || "", updated_at: new Date().toISOString() };
+  const { error } = await supabase.from("agent_chats").upsert(row, { onConflict: "id" });
+  if (error) throw chatError(error);
+  return row;
+}
+
+export async function updateChat(id, patch) {
+  const { error } = await supabase.from("agent_chats").update(patch).eq("id", id);
+  if (error) throw chatError(error);
+}
+
+export async function deleteChat(id) {
+  const { error } = await supabase.from("agent_chats").delete().eq("id", id);
+  if (error) throw chatError(error);
+}
+
+export async function relatedChats(id) {
+  const { data, error } = await supabase.rpc("related_chats", { target: id, match_count: 5 });
+  if (error) throw chatError(error);
+  return data || [];
 }
