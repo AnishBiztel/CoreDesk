@@ -2520,45 +2520,49 @@ button.sf-step:disabled { cursor: default; }
 .am-more { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; }
 @media (max-width: 640px) { .am-add, .am-edit { grid-template-columns: 1fr; } }
 
-/* ---------- Assistant: saved chats ---------- */
+/* ---------- Assistant: saved chats (matches the Clients list) ---------- */
 .as-shell { display: flex; height: 100vh; min-width: 0; position: relative; }
 .as-shell .as-page { flex: 1; min-width: 0; }
 .as-chats-btn { padding: 0 8px; height: 32px; }
-.cs { width: 260px; flex: 0 0 260px; height: 100vh; box-sizing: border-box; display: none; flex-direction: column; gap: 10px;
-      padding: 18px 12px 14px; border-right: 1px solid var(--line); background: var(--bg, inherit); }
+.cs { width: 248px; flex: 0 0 248px; height: 100vh; box-sizing: border-box; display: none; flex-direction: column;
+      background: var(--panel); border-right: 1px solid var(--line); }
 .side-open .cs { display: flex; }
-.cs-top { display: flex; gap: 6px; }
-.cs-new { flex: 1; justify-content: center; }
+.cs-top { display: flex; align-items: center; justify-content: space-between; padding: 22px 18px 10px; min-height: 32px; }
+.cs-top .sidebar-title { margin: 0; }
 .cs-close { display: none; }
-.cs-search { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-.cs-search .input { height: 32px; font-size: 12.5px; }
-.cs-note { font-size: 11.5px; color: var(--muted); line-height: 1.45; padding: 8px; border: 1px dashed var(--line); border-radius: 8px; }
-.cs-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin: 0 -4px; padding: 0 4px; }
-.cs-group { display: flex; flex-direction: column; gap: 1px; }
-.cs-head { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--muted-2); text-transform: uppercase; letter-spacing: .04em; padding: 0 6px 4px; }
-.cs-related { padding: 8px 4px; border-radius: 10px; background: color-mix(in srgb, var(--accent-bright) 7%, transparent); }
-.cs-item { display: flex; align-items: center; gap: 4px; border-radius: 8px; }
-.cs-item:hover, .cs-item.is-active { background: var(--hover, rgba(127,127,127,.12)); }
-.cs-item.is-active .cs-title { font-weight: 600; }
+.cs .search-box.cs-search { margin: 0 12px 8px; }
+.cs-note { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin: 0 16px 8px; }
+.cs-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 6px 16px; }
+.cs-group + .cs-group { margin-top: 14px; }
+.cs-head { font-size: 11.5px; font-weight: 600; color: var(--muted-2); padding: 0 10px 4px; }
+.cs-item { position: relative; display: flex; align-items: center; border-radius: var(--radius-sm); }
+.cs-item:hover { background: var(--panel-2); }
+.cs-item.is-active { background: var(--accent-soft); }
+.cs-item.is-active .cs-title { color: var(--accent-ink); font-weight: 600; }
 .cs-item.is-editing { padding: 2px; }
 .cs-item.is-editing .input { height: 30px; font-size: 12.5px; }
-.cs-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; background: none; border: 0; color: inherit;
-           text-align: left; padding: 6px 6px; cursor: pointer; font: inherit; }
-.cs-open:disabled { cursor: default; opacity: .7; }
-.cs-title { font-size: 12.5px; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cs-sub { font-size: 11px; color: var(--muted-2); width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cs-actions { display: none; gap: 0; padding-right: 2px; }
-.cs-item:hover .cs-actions, .cs-item.is-active .cs-actions { display: flex; }
-.cs-actions .icon-btn { width: 24px; height: 24px; }
-.cs-actions .icon-btn.is-on { color: var(--accent-bright); }
-.cs-bring { height: 24px; padding: 0 8px; font-size: 11px; flex-shrink: 0; }
-.cs-empty { font-size: 12px; color: var(--muted); padding: 6px; }
+.cs-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; background: none; border: 0;
+           color: var(--ink); text-align: left; padding: 7px 10px; cursor: pointer; font: inherit; }
+.cs-open:disabled { cursor: default; }
+.cs-title { font-size: 12.5px; line-height: 1.35; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-sub { font-size: 11px; color: var(--muted-2); line-height: 1.3; }
+.cs-actions { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: none; align-items: center;
+              background: inherit; padding-left: 8px; }
+.cs-item:hover .cs-actions, .cs-item:focus-within .cs-actions { display: flex; background: var(--panel-2); border-radius: var(--radius-sm); }
+.cs-item.is-active:hover .cs-actions { background: var(--accent-soft); }
+.cs-actions .icon-btn { width: 24px; height: 24px; color: var(--muted); }
+.cs-actions .icon-btn:hover { color: var(--ink); }
+.cs-actions .icon-btn.danger:hover { color: var(--red); }
+.cs-actions .icon-btn.is-on { color: var(--accent-ink); }
+.cs-add { border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 11.5px; font-weight: 600; padding: 4px 6px; cursor: pointer; }
+.cs-add:hover { text-decoration: underline; }
+.cs-empty { font-size: 12px; color: var(--muted); padding: 6px 10px; }
 .cs-backdrop { display: none; }
 .as-context { align-self: flex-end; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 80%; font-size: 12px; color: var(--muted);
-              padding: 6px 10px; border: 1px dashed var(--line-bright); border-radius: 10px; }
+              padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
 .as-context b { color: var(--ink); font-weight: 600; }
 @media (max-width: 1100px) {
-  .cs { position: absolute; left: 0; top: 0; z-index: 30; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+  .cs { position: absolute; left: 0; top: 0; z-index: 30; box-shadow: var(--shadow-2, 0 10px 40px rgba(0,0,0,.35)); }
   .cs-close { display: inline-flex; }
   .side-open .cs-backdrop { display: block; position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,.25); }
 }
