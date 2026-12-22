@@ -70,7 +70,10 @@ REASONING_MODEL = os.environ.get("AI_REASONING_MODEL") or ("claude-opus-5-5" if 
 BACKUP_MODEL = os.environ.get("AI_BACKUP_MODEL") or ("claude-haiku-5-5" if PROVIDER == "anthropic" else "gemini-flash-lite-latest")
 # More backups for busy spells: other Gemini models have their own capacity. Missing ones are skipped quickly.
 EXTRA_BACKUP_MODELS = [m.strip() for m in (os.environ.get("AI_EXTRA_BACKUP_MODELS")
-                       or ("" if PROVIDER == "anthropic" else "gemini-2.5-flash,gemini-2.5-flash-lite")).split(",") if m.strip()]
+                       or ("" if PROVIDER == "anthropic" else "gemini-3.5-flash,gemini-3.5-flash-lite")).split(",") if m.strip()]
+# When all of those are busy or retired, ask Google which models exist right now and try those too.
+_DISCOVERED = {"at": 0.0, "models": []}
+GONE_COOLDOWN = 3600     # a model Google says doesn't exist (404) is skipped for an hour
 # Gemini "thinking" tokens for the fast model (-1 = model default). Small = quicker tool picks.
 EMBED_MODEL = os.environ.get("AI_EMBED_MODEL") or "gemini-embedding-001"
 READER_MODEL = os.environ.get("AI_READER_MODEL") or "gemini-flash-lite-latest"   # reads PDFs and images for the knowledge base
@@ -1435,6 +1438,34 @@ ATTEMPT_TIMEOUT_FAST = 35                     # a fast-model call that takes lon
 ATTEMPT_TIMEOUT_REASONING = 150
 
 
+def discover_backup_models():
+    """Current Gemini text models from Google's model list (newest, fastest first). Cached for 30 minutes."""
+    if PROVIDER == "anthropic" or not GEMINI_KEY:
+        return []
+    if time.monotonic() - _DISCOVERED["at"] < 1800 and _DISCOVERED["models"]:
+        return _DISCOVERED["models"]
+    try:
+        code, data = _http("GET", f"https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key={GEMINI_KEY}", timeout=8)
+    except Exception as e:
+        print(f"[agent] model list failed: {e}", file=sys.stderr)
+        return []
+    if code != 200 or not isinstance(data, dict):
+        return []
+    found = []
+    for m in data.get("models") or []:
+        name = (m.get("name") or "").removeprefix("models/")
+        if "generateContent" not in (m.get("supportedGenerationMethods") or []):
+            continue
+        if not re.match(r"gemini-[\d.]+-(flash|pro)", name) or re.search(r"image|tts|audio|live|embed|vision|exp|computer|robot|native", name):
+            continue
+        ver = float(re.match(r"gemini-(\d+(?:\.\d+)?)", name).group(1))
+        rank = (-ver, "preview" in name, "pro" in name, "lite" not in name, len(name))
+        found.append((rank, name))
+    _DISCOVERED.update(at=time.monotonic(), models=[n for _, n in sorted(found)][:6])
+    print(f"[agent] Gemini models available as backups: {_DISCOVERED['models']}", file=sys.stderr)
+    return _DISCOVERED["models"]
+
+
 def call_resilient(system, messages, tools, deadline, model, on_switch=None):
     """Call the AI, riding out busy spells: retry the same model, then step down to the fast and backup models.
     Returns (text, calls, assistant_msg, model_used)."""
@@ -1445,7 +1476,19 @@ def call_resilient(system, messages, tools, deadline, model, on_switch=None):
     ready = [m for m in chain if MODEL_COOLDOWN.get(m, 0) <= now]
     chain = ready or chain
     last = None
-    for i, m in enumerate(chain):
+    why = {}                 # model -> short reason it failed, for an honest error message
+    discovered = False
+    i = -1
+    while i + 1 < len(chain) or not discovered:
+        if i + 1 >= len(chain):
+            # Every configured model failed: add whatever Google currently offers that we haven't tried.
+            discovered = True
+            extra = [x for x in discover_backup_models() if x not in chain and MODEL_COOLDOWN.get(x, 0) <= time.monotonic()]
+            if not extra:
+                break
+            chain.extend(extra)
+        i += 1
+        m = chain[i]
         if i or m != model:
             print(f"[agent] {model if not i else chain[i - 1]} unavailable ({last or 'cooling down'}); using {m}", file=sys.stderr)
             # Thought signatures stay in the history: Gemini handles them across models.
@@ -1461,22 +1504,28 @@ def call_resilient(system, messages, tools, deadline, model, on_switch=None):
             except Timeout as e:
                 # A hung call is as good as busy: don't wait on it again, move to the next model.
                 last = e
+                why[m] = "too slow"
                 MODEL_COOLDOWN[m] = time.monotonic() + BUSY_COOLDOWN
                 print(f"[agent] {m} timed out after {int(cap)}s", file=sys.stderr)
                 break
             except ModelUnavailable as e:
                 last = e
+                why[m] = {404: "retired", 403: "not allowed", 429: "rate limit"}.get(e.code, "busy")
                 # Rate limits (429) and missing models won't clear in a second: go straight to the next model,
                 # and skip this one for a while so the next questions don't pay for the failed call again.
                 if e.code not in RETRY_CODES:
-                    MODEL_COOLDOWN[m] = time.monotonic() + COOLDOWN_SECONDS
+                    MODEL_COOLDOWN[m] = time.monotonic() + (GONE_COOLDOWN if e.code == 404 else COOLDOWN_SECONDS)
                     break
                 if attempt == len(RETRY_PAUSES):
                     MODEL_COOLDOWN[m] = time.monotonic() + BUSY_COOLDOWN
                     break
                 time.sleep(min(RETRY_PAUSES[attempt], max(0, left - MIN_AI_WAIT - 1)))
-    raise RuntimeError(f"The AI service is overloaded right now (tried {', '.join(chain)}). "
-                       f"This is on Google's side and usually clears within a minute — please try again. ({last})")
+    tried = ", ".join(f"{m} ({why.get(m, 'skipped')})" for m in chain[:i + 1])
+    if why and all(r in ("retired", "not allowed") for r in why.values()):
+        raise RuntimeError(f"None of the AI models are available to this key (tried {tried}). Set AI_FAST_MODEL on Vercel "
+                           f"to a current Gemini model name.")
+    raise RuntimeError(f"Google's AI service is overloaded right now (tried {tried}). "
+                       f"It usually clears within a minute — please try again.")
 
 
 PLACEHOLDER_SIGNATURE = "skip_thought_signature_validator"
