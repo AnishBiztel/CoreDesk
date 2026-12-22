@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit, lockSolutionSection, syncKnowledge, readAttachment } from "../lib/agentApi";
+import {
+  askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit, lockSolutionSection, syncKnowledge, readAttachment,
+  addLesson, saveExample, recordCorrection, sendFeedback,
+} from "../lib/agentApi";
 import { uploadFile, logActivity } from "../lib/api";
 import { uid, downloadBlob } from "../lib/helpers";
 import {
@@ -32,6 +35,8 @@ const FIELD_KEYS = {
   summary: "overview", contact: "contact", industry: "industry", priority: "priority", stage: "stage",
 };
 const STAGES = ["Lead", "Discovery", "POC", "Contract", "Deployed", "Live Support"];
+const LESSON_STAGES = ["General", "Requirements", "Approach", "Proposal", "POC", "Quote", "Vendors", "Emails"];
+const clone = (v) => JSON.parse(JSON.stringify(v ?? {}));
 
 function storageKey(email) {
   return "cd.assistant." + (email || "me");
@@ -58,6 +63,9 @@ function historyText(m) {
       const warns = (p.calc?.checks || []).filter((c) => c.level === "warn").map((c) => c.text);
       return `architecture "${p.args.title}"${p.client_name ? ` for ${p.client_name}` : ""} — ${p.state === "done" ? `locked as v${p.version}` : p.state === "dismissed" ? "dismissed" : "awaiting Lock architecture"}` +
         ` (${(p.args.components || []).length} components${warns.length ? `; warnings: ${warns.join(" | ")}` : ""})`;
+    }
+    if (p.type === "propose_lesson") {
+      return `lesson "${p.args.text}" — ${p.state === "done" ? (p.saved === "active" ? "saved and active" : "saved, waiting for an admin") : p.state === "dismissed" ? "dismissed by the user" : "awaiting Save"}`;
     }
     if (p.type === "problem_spec") {
       return `problem spec "${p.args.title}"${p.client_name ? ` for ${p.client_name}` : ""} — ${p.state === "done" ? `locked as v${p.version}` : p.state === "dismissed" ? "dismissed" : "awaiting Lock spec"}`;
@@ -161,8 +169,8 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       )));
       setMessages((ms) => [...ms, {
         id: uid(), role: "assistant", text: res.reply || "", steps: res.steps || [],
-        proposals: (res.proposals || []).map((p) => ({ ...p, id: uid(), state: "pending" })),
-        sources: res.sources || [], lookedAt: res.looked_at || 0, mode: res.mode, ms: res.timing?.total_ms,
+        proposals: (res.proposals || []).map((p) => ({ ...p, id: uid(), state: "pending", original: clone(p.args) })),
+        sources: res.sources || [], lookedAt: res.looked_at || 0, mode: res.mode, model: res.model, ms: res.timing?.total_ms,
       }]);
     } catch (e) {
       setMessages((ms) => [...ms, { id: uid(), role: "assistant", error: true, code: e.code, text: e.message }]);
@@ -181,6 +189,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
   // ---------- applying approved actions (all through the normal client update path) ----------
   function apply(msg, p) {
     const a = p.args || {};
+    if (p.type === "propose_lesson") return saveLesson(msg, p);
     const c = clientsById[a.client_id];
     if (!c && p.type !== "draft_email" && p.type !== "write_document") {
       toast.error("Client not found", "It may have been deleted or renamed.");
@@ -215,9 +224,51 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
     toast.success?.("Done", p.client_name ? `Updated ${p.client_name}` : undefined);
   }
 
+  async function saveLesson(msg, p) {
+    const a = p.args || {};
+    setProposal(msg.id, p.id, { locking: true });
+    try {
+      const r = await addLesson({ text: a.text, stage: a.stage, client_id: clientsById[a.client_id] ? a.client_id : null, why: a.why, source: "chat" });
+      setProposal(msg.id, p.id, { state: "done", locking: false, saved: r.duplicate ? r.lesson?.status : r.status });
+      logAssistantAudit({ action: "propose_lesson", clientId: a.client_id || null, input: { text: a.text, stage: a.stage }, result: r.duplicate ? "already saved" : r.status });
+      if (r.duplicate) toast.success?.("Already remembered", r.message);
+      else toast.success?.(r.status === "active" ? "Lesson saved" : "Lesson sent for approval",
+        r.status === "active" ? "The Assistant will follow it from now on." : "An admin approves it in Settings → Agent memory.");
+    } catch (e) {
+      setProposal(msg.id, p.id, { locking: false });
+      toast.error("Couldn't save the lesson", e.message);
+    }
+  }
+
+  // What the user asked for between a card's first draft and this one — the "why" behind their corrections.
+  function chatBetween(firstMsgId, lastMsgId) {
+    const i = messages.findIndex((m) => m.id === firstMsgId);
+    const j = messages.findIndex((m) => m.id === lastMsgId);
+    if (i < 0 || j <= i) return "";
+    return messages.slice(i + 1, j).filter((m) => m.role === "user").map((m) => "- " + (m.text || "").slice(0, 400)).join("\n");
+  }
+
+  // Approved work becomes an example for next time; anything the user changed first becomes a correction.
+  function learnFromApproval(msg, p, { kind, title, text, before, ref, content }) {
+    if (p.learned) return;
+    setProposal(msg.id, p.id, { learned: true });
+    const clientId = clientsById[p.args?.client_id] ? p.args.client_id : null;
+    saveExample({ kind, client_id: clientId, ref: ref || `chat:${p.id}`, title, text, content });
+    if (before != null) recordCorrection({ kind, clientId, title, before, after: text, chatNotes: "" });
+  }
+
   function emailOpened(msg, p) {
     setProposal(msg.id, p.id, { state: "done" });
     logAssistantAudit({ action: "draft_email", clientId: p.args?.client_id, input: p.args, result: "opened in Gmail" });
+    const asText = (x) => `Subject: ${x?.subject || ""}\n\n${x?.body || ""}`;
+    learnFromApproval(msg, p, { kind: "email", title: `${p.args?.recipient_type || ""} email: ${p.args?.subject || ""}`.trim(),
+      text: `To: ${p.args?.recipient_name || ""}\n${asText(p.args)}`, before: `To: ${p.original?.recipient_name || ""}\n${asText(p.original)}` });
+  }
+
+  function docApproved(msg, p) {
+    const a = p.args || {};
+    learnFromApproval(msg, p, { kind: "document", title: `${a.kind || "Document"}: ${a.title || ""}`, text: a.markdown || "",
+      before: p.original?.markdown ?? null, content: { kind: a.kind } });
   }
 
   async function saveDocToFiles(msg, p) {
@@ -229,6 +280,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       await uploadFile(c.id, new File([markdownToWordBlob(a.title, a.markdown)], name, { type: "application/msword" }));
       logActivity(c.id, userEmail, "file_uploaded", `saved ${a.kind || "document"} "${a.title}" from Assistant`);
       setProposal(msg.id, p.id, { state: "done" });
+      docApproved(msg, p);
       logAssistantAudit({ action: "write_document", clientId: c.id, input: { title: a.title, kind: a.kind }, result: `saved to Files as ${name}` });
       toast.success?.("Saved to Files", p.client_name || undefined);
     } catch (e) {
@@ -251,6 +303,18 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       logAssistantAudit({ action: isArch ? "lock_architecture" : "lock_problem_spec", clientId: c.id, input: { title: a.title, version: row.version }, result: `locked v${row.version}` });
       toast.success?.(`${label} locked · v${row.version}`, p.client_name || undefined);
       syncKnowledge({ clientId: c.id }).catch(() => {});
+      // Learning memory: the locked version is approved work. If it was redrafted in this chat after
+      // the user's corrections, the first draft vs. this one is a correction worth learning from.
+      const toText = (args, calc) => (isArch ? archToMarkdown(args, calc, "") : specToMarkdown(args, calc, ""));
+      const text = toText(a, p.calc);
+      saveExample({ kind: isArch ? "architecture" : "problem", client_id: c.id, ref: `solution:${row.id || `${c.id}:${row.version}`}`,
+        title: `${label} · ${a.title || ""}`, text, content: { version: row.version } });
+      const first = messages.flatMap((m) => (m.proposals || []).map((x) => ({ m, x })))
+        .find(({ x }) => x.type === p.type && x.args?.client_id === c.id);
+      if (first && first.x.id !== p.id) {
+        recordCorrection({ kind: isArch ? "architecture" : "problem", clientId: c.id, title: `${label} · ${a.title || ""}`,
+          before: toText(first.x.original || first.x.args, first.x.calc), after: text, chatNotes: chatBetween(first.m.id, msg.id) });
+      }
     } catch (e) {
       setProposal(msg.id, p.id, { locking: false });
       toast.error(`Couldn't lock the ${label.toLowerCase()}`, e.message);
@@ -309,7 +373,11 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
                   </div>
                 )}
                 {m.text && <CitedAnswer text={m.text} sources={m.sources} lookedAt={m.lookedAt} clientsById={clientsById} onOpenClient={onOpenClient} />}
-                {m.ms > 0 && <div className="as-time">Answered in {(m.ms / 1000).toFixed(1)}s</div>}
+                <div className="as-meta">
+                  {m.ms > 0 && <span className="as-time">Answered in {(m.ms / 1000).toFixed(1)}s</span>}
+                  <AnswerFeedback m={m} question={[...messages.slice(0, messages.indexOf(m))].reverse().find((x) => x.role === "user")?.text}
+                    onRated={(patch) => setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, ...patch } : x)))} />
+                </div>
                 {m.proposals?.map((p) => p.type === "dashboard" ? (
                   <AssistantDashboard
                     key={p.id}
@@ -329,6 +397,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
                     onDismiss={() => setProposal(m.id, p.id, { state: "dismissed" })}
                     onMarkDone={() => emailOpened(m, p)}
                     onSaveDoc={() => saveDocToFiles(m, p)}
+                    onDocDownloaded={() => docApproved(m, p)}
                     onLock={() => lockSpec(m, p)}
                   />
                 ))}
@@ -543,6 +612,47 @@ function ClientChip({ client, name, onOpenClient }) {
   );
 }
 
+// 👍 / 👎 under each answer. A 👎 asks what was wrong — that comment is what lessons get learned from.
+function AnswerFeedback({ m, question, onRated }) {
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const [comment, setComment] = useState("");
+  const [sending, setSending] = useState(false);
+  if (!m.text) return null;
+
+  async function send(rating, why = "") {
+    setSending(true);
+    try {
+      await sendFeedback({ rating, comment: why, question, answer: m.text, model: m.model });
+      onRated({ rated: rating });
+      setAsking(false);
+      if (rating < 0) toast.success?.("Thanks — noted", why ? "An admin can turn this into a lesson in Settings → Agent memory." : undefined);
+    } catch (e) {
+      toast.error("Couldn't send feedback", e.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (m.rated) return <span className="as-fb-done">{m.rated > 0 ? "👍 Thanks" : "👎 Noted"}</span>;
+  return (
+    <span className="as-fb">
+      {!asking && <>
+        <button type="button" className="as-fb-btn" title="Good answer" aria-label="Good answer" disabled={sending} onClick={() => send(1)}>👍</button>
+        <button type="button" className="as-fb-btn" title="Something was wrong" aria-label="Something was wrong" disabled={sending} onClick={() => setAsking(true)}>👎</button>
+      </>}
+      {asking && (
+        <form className="as-fb-ask" onSubmit={(e) => { e.preventDefault(); send(-1, comment.trim()); }}>
+          <input className="input" autoFocus value={comment} onChange={(e) => setComment(e.target.value)}
+            placeholder="What was wrong or missing? (helps it learn)" aria-label="What was wrong" />
+          <button type="submit" className="btn btn-sm btn-primary" disabled={sending}>Send</button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAsking(false)}>Cancel</button>
+        </form>
+      )}
+    </span>
+  );
+}
+
 function CardShell({ title, icon, p, client, onOpenClient, children, actions }) {
   return (
     <div className={"as-card" + (p.state !== "pending" ? " is-" + p.state : "")}>
@@ -559,7 +669,7 @@ function CardShell({ title, icon, p, client, onOpenClient, children, actions }) 
   );
 }
 
-function ProposalCard({ p, client, onOpenClient, onChange, onApply, onDismiss, onMarkDone, onSaveDoc, onLock }) {
+function ProposalCard({ p, client, onOpenClient, onChange, onApply, onDismiss, onMarkDone, onSaveDoc, onDocDownloaded, onLock }) {
   const a = p.args || {};
   const toast = useToast();
   const [docView, setDocView] = useState("preview");
@@ -626,6 +736,28 @@ function ProposalCard({ p, client, onOpenClient, onChange, onApply, onDismiss, o
           </div>
         )}
         <SpecView spec={a} calc={p.calc} />
+      </CardShell>
+    );
+  }
+
+  if (p.type === "propose_lesson") {
+    return (
+      <CardShell p={p} client={client} onOpenClient={onOpenClient} icon={<Sparkle size={16} />}
+        title={p.state === "done" ? (p.saved === "active" ? "Lesson saved" : "Lesson waiting for admin approval") : "Remember this for next time?"}
+        actions={<>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onApply} disabled={p.locking || !(a.text || "").trim()}>
+            <Check size={14} /> {p.locking ? "Saving…" : "Save lesson"}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onDismiss}>Not a rule</button>
+        </>}>
+        {p.state === "pending" && <div className="as-reason">The Assistant will follow this in all future work. Edit it so it's right; save only general rules, not one-off facts.</div>}
+        {a.why && <div className="as-reason">Learned from: {a.why}</div>}
+        <textarea className="input" rows={2} value={a.text || ""} disabled={p.state !== "pending"} onChange={(e) => onChange({ text: e.target.value })} aria-label="Lesson" />
+        <label className="as-field"><span>Applies to</span>
+          <select className="input" value={a.stage || "General"} disabled={p.state !== "pending"} onChange={(e) => onChange({ stage: e.target.value })}>
+            {LESSON_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </label>
       </CardShell>
     );
   }
@@ -700,7 +832,7 @@ function ProposalCard({ p, client, onOpenClient, onChange, onApply, onDismiss, o
     return (
       <CardShell p={p} client={client} onOpenClient={onOpenClient} icon={<DocumentArrowDown size={16} />} title={`${a.kind || "Document"}: ${a.title || ""}`}
         actions={<>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => downloadBlob(markdownToWordBlob(a.title, a.markdown), fileBase + ".doc", "application/msword")}><DocumentArrowDown size={14} /> Download Word</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => { downloadBlob(markdownToWordBlob(a.title, a.markdown), fileBase + ".doc", "application/msword"); onDocDownloaded?.(); }}><DocumentArrowDown size={14} /> Download Word</button>
           <button type="button" className="btn btn-sm" onClick={() => downloadBlob(a.markdown || "", fileBase + ".md", "text/markdown")}>Download .md</button>
           {client && <button type="button" className="btn btn-sm" onClick={onSaveDoc}>Save to client Files</button>}
           <button type="button" className="btn btn-ghost btn-sm" onClick={onDismiss}>Dismiss</button>

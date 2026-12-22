@@ -52,6 +52,11 @@ try:
 except Exception as _e:  # pragma: no cover
     print(f"[agent] knowledge base unavailable: {_e}", file=sys.stderr)
     kbm = None
+try:
+    import _learning as lrn
+except Exception as _e:  # pragma: no cover
+    print(f"[agent] learning memory unavailable: {_e}", file=sys.stderr)
+    lrn = None
 
 SUPABASE_URL = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").rstrip("/")
 SUPABASE_ANON = os.environ.get("SUPABASE_ANON_KEY") or os.environ.get("VITE_SUPABASE_ANON_KEY") or ""
@@ -384,6 +389,24 @@ def make_kb(supa):
                              embed_model=EMBED_MODEL, reader_model=READER_MODEL)
 
 
+def make_learning(supa):
+    kb = make_kb(supa) if lrn else None
+    return lrn.Learning(kb) if kb else None
+
+
+def load_lessons(supa, history):
+    """Active lessons that fit this request ([] if the learning tables aren't set up yet)."""
+    learning = make_learning(supa)
+    if not learning:
+        return []
+    asked = [str(m.get("text") or "") for m in history if m.get("role") == "user"][-2:]
+    try:
+        return learning.lessons_for("\n".join(asked)[-4000:])
+    except Exception as e:
+        print(f"[agent] lessons unavailable: {e}", file=sys.stderr)
+        return []
+
+
 class Corpus:
     """All free text in CoreDesk, split into small searchable passages, each tied to a client and a field."""
 
@@ -682,6 +705,9 @@ DASHBOARD_TOOL = {
     },
 }
 
+if lrn:
+    READ_TOOLS.append(lrn.EXAMPLES_TOOL)
+    ACTION_TOOLS.append(lrn.LESSON_TOOL)
 ACTION_NAMES = {t["name"] for t in ACTION_TOOLS}
 SOLUTION_TOOLS = ([sol.CALC_TOOL, sol.SOLUTION_READ_TOOL] + ([sol.SPEC_TOOL] if sol.HAVE_PYDANTIC else []) if sol else []) + \
                  ([arch.ARCH_TOOL] if arch and sol and sol.HAVE_PYDANTIC else [])
@@ -1116,7 +1142,7 @@ def pick_mode(history):
     return "reasoning" if ROUTE_RE.search(last) else "fast"
 
 
-def system_prompt(user_email, data):
+def system_prompt(user_email, data, lessons_text=""):
     try:
         products = ", ".join(p.get("name") for p in data.products() if p.get("name")) or "AI Supervisor"
     except Timeout:
@@ -1150,8 +1176,10 @@ How to work:
 - Solution design (you are the Analyst): for camera / lens / field of view / pixels per mm / resolution / exposure / motion blur / frame rate / data rate numbers, ALWAYS call vision_calculator — never do that maths yourself, and quote its numbers. It shows the user the table with formulas; in your reply give the 2-4 numbers that matter plus its warnings.
 - Problem spec ("define the problem", "write/scope the spec", "spec lock", starting solution design for a client): call get_client, get_solution_file and 1-2 searches together, then draft_problem_spec. Unknown facts go in open_questions, guesses in assumptions — never invent sizes, speeds or targets. If it returns errors, fix them and call it again. Tell the user it needs their 'Lock spec' approval; the locked spec becomes the client's Solution file.
 - Architecture (you are the Architect: "design the system", "architecture", "block diagram", "what hardware connects to what"): call get_solution_file, get_client and vision_calculator (with the spec's numbers) together, then draft_architecture. Build on the locked Problem spec; if there's none, say so and suggest locking one first (you may still draft, marked as provisional). Include lighting, triggering, the AI computer, the OK/NG path (PLC / reject / HMI) and where results are stored. Use generic hardware classes, not vendor part numbers, unless CoreDesk records them. If it returns errors, fix and call again. In your reply, give 2-4 lines on the design and repeat any warnings from its checks; tell the user it needs 'Lock architecture'.
+- Past approved work: before draft_problem_spec, draft_architecture, or a proposal / PRD / POC plan with write_document, call find_past_examples (in the same turn as your other lookups) and follow the structure, depth and style of what BIZTEL approved before. Never copy another client's facts into this client's work.
+- Learning: when the user corrects you, or states a rule, preference or BIZTEL practice that should apply to future work (not a one-off fact about one client), fix the work AND call propose_lesson with one short, general, actionable sentence. Don't propose a lesson that's already in the list below. Client facts go to update_client / update_gathering instead.
 - If something important is missing, say what and suggest the question to ask.
-- Replies in chat: short, plain, skimmable. Today is {date.today().isoformat()}."""
+- Replies in chat: short, plain, skimmable. Today is {date.today().isoformat()}.""" + (f"\n\n{lessons_text}" if lessons_text else "")
 
 
 # --------------------------------------------------------------------------- providers
@@ -1252,13 +1280,24 @@ def run_agent(supa, user_email, history, started=None, emit=None):
     model = REASONING_MODEL if mode == "reasoning" else MODEL
     emit({"type": "status", "label": "Thinking deeply…" if mode == "reasoning" else "Thinking…", "mode": mode})
     data = Data(supa)
-    data.prefetch()
-    system = system_prompt(user_email, data)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        lessons_job = pool.submit(load_lessons, supa, history)
+        data.prefetch()
+        lessons = lessons_job.result()
+
+    def client_label(cid):
+        c = next((x for x in data.clients() if x.get("id") == cid), None)
+        return data.label(c) if c else ""
+
+    system = system_prompt(user_email, data, lrn.prompt_block(lessons, client_label) if lessons else "")
     tools = READ_TOOLS + ACTION_TOOLS + [DASHBOARD_TOOL] + SOLUTION_TOOLS
     messages = to_provider_history(history)
     proposals, steps, final_text = [], [], ""
     timed_out = False
     src = Sources()
+    if lessons:
+        steps.append({"tool": "lessons", "label": f"Recalled {len(lessons)} team lesson{'' if len(lessons) == 1 else 's'}"})
+        emit({"type": "step", "label": steps[-1]["label"]})
 
     def run_one(call):
         """Run one tool call. Returns (result, step, new_proposals)."""
@@ -1277,6 +1316,15 @@ def run_agent(supa, user_email, history, started=None, emit=None):
             result = {"status": "shown_to_user", **{k: dash[k] for k in ("days", "client_count", "kpis", "by_client", "by_type", "by_person", "stages", "quiet", "overdue")},
                       "recent": dash["recent"][:10]}
             return result, step, [{"type": "dashboard", "args": {"title": dash["title"]}, "data": dash}]
+        if name == "find_past_examples":
+            try:
+                learning = make_learning(supa)
+                if not learning:
+                    return {"examples": [], "note": "Learning memory isn't available."}, step, []
+                rows = learning.find_examples(args.get("kind"), args.get("query"), args.get("exclude_client_id"))
+                return lrn.example_result(rows, src, client_label), step, []
+            except Exception as e:
+                return {"examples": [], "note": f"Couldn't look up past work ({e}). Draft from the rules and CoreDesk data."}, step, []
         if name in SOLUTION_TOOL_NAMES:
             try:
                 result, props = run_solution_tool(data, name, args, src)
@@ -1366,12 +1414,17 @@ def run_agent(supa, user_email, history, started=None, emit=None):
         note = "I ran out of time before finishing. Here's what I got to — ask me to continue."
         final_text = f"{final_text}\n\n{note}" if final_text else note
     final_text = src.clean(final_text)
+    if lessons:
+        try:
+            make_learning(supa).bump([l["id"] for l in lessons if l.get("id")])
+        except Exception as e:
+            print(f"[agent] couldn't count lesson use: {e}", file=sys.stderr)
     timing["total_ms"] = int((time.monotonic() - t0) * 1000)
     print(f"[agent] done in {timing['total_ms']} ms (ai {timing['ai_ms']} ms over {timing['rounds']} rounds, "
           f"tools {timing['tools_ms']} ms, model {model})", file=sys.stderr)
     return {"reply": final_text or "Done.", "proposals": proposals, "steps": steps,
             "sources": src.cited(final_text), "looked_at": len(src.items),
-            "mode": mode, "model": model, "timing": timing}
+            "mode": mode, "model": model, "timing": timing, "lessons_used": len(lessons)}
 
 
 BUSY_CODES = (429, 500, 502, 503, 504, 529)   # overloaded / rate-limited: try again or another model
@@ -1470,6 +1523,8 @@ def _step_label(name, args, data):
         "draft_problem_spec": "Drafted the Problem spec",
         "get_solution_file": "Read the Solution file",
         "draft_architecture": "Drew the system architecture",
+        "find_past_examples": f"Looked at past approved {(lrn.EXAMPLE_KINDS.get(args.get('kind')) or 'work').lower() if lrn else 'work'}",
+        "propose_lesson": "Suggested a lesson to remember",
     }.get(name, name)
 
 
@@ -1489,6 +1544,7 @@ class handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True, "provider": PROVIDER, "model": MODEL, "reasoning_model": REASONING_MODEL,
                          "solution_tools": [t["name"] for t in SOLUTION_TOOLS],
                          "knowledge_base": bool(kbm and GEMINI_KEY), "embed_model": EMBED_MODEL,
+                         "learning": bool(lrn and kbm and GEMINI_KEY),
                          "configured": bool(GEMINI_KEY if PROVIDER == "gemini" else ANTHROPIC_KEY) and bool(SUPABASE_URL and SUPABASE_ANON)})
 
     def do_POST(self):
@@ -1516,6 +1572,8 @@ class handler(BaseHTTPRequestHandler):
                 return self._send(200, run_sync(supa, user.get("email") or "", payload))
             if payload.get("action") == "read_attachment":
                 return self._send(200, read_attachment(supa, payload))
+            if payload.get("action") == "learn":
+                return self._send(200, run_learn(supa, user, payload, started))
             if length > 800_000:
                 return self._send(413, {"error": "too_large", "message": "Conversation too long — start a new chat."})
             history = payload.get("messages") or []
@@ -1619,6 +1677,73 @@ def run_sync(supa, email, payload):
     stats["ms"] = int((time.monotonic() - t0) * 1000)
     print(f"[agent] knowledge sync: {json.dumps({k: v for k, v in stats.items() if k != 'totals'})[:500]}", file=sys.stderr)
     return stats
+
+
+def _is_admin(supa, user):
+    rows = supa.select("profiles", f"select=role&id=eq.{urllib.parse.quote(str(user.get('id') or ''))}")
+    return bool(rows and rows[0].get("role") == "admin")
+
+
+def run_learn(supa, user, payload, started):
+    """Learning memory: save a lesson or an approved example, change a lesson, or suggest lessons from recent edits."""
+    learning = make_learning(supa)
+    if not learning:
+        return {"error": "no_learning", "message": "The learning memory needs GEMINI_API_KEY on Vercel."}
+    email = user.get("email") or ""
+    op = payload.get("op")
+    try:
+        if op == "add_lesson":
+            return learning.add_lesson(payload, email, _is_admin(supa, user))
+        if op == "update_lesson":
+            return learning.update_lesson(payload, email)
+        if op == "add_example":
+            return learning.add_example(payload, email)
+        if op == "suggest_lessons":
+            if not _is_admin(supa, user):
+                return {"error": "not_allowed", "message": "Only admins can review edits and feedback."}
+            deadline = started + min(TIME_BUDGET, 120)
+            return learning.suggest(lambda system, prompt: ask_json(system, prompt, deadline), email)
+    except RuntimeError as e:
+        msg = str(e)
+        if "404" in msg or "does not exist" in msg or "schema cache" in msg:
+            return {"error": "no_table", "message": "The learning memory isn't set up yet. Run supabase-learning.sql in Supabase → SQL Editor."}
+        if "row-level security" in msg or "42501" in msg:
+            return {"error": "not_allowed", "message": "Only admins can do that."}
+        raise
+    return {"error": "bad_request", "message": f"Unknown learning action '{op}'."}
+
+
+def ask_json(system, prompt, deadline):
+    """One plain AI call (no tools) that answers in JSON. Rides out busy models like the chat does."""
+    last = None
+    for m in dict.fromkeys(x for x in (MODEL, BACKUP_MODEL, *EXTRA_BACKUP_MODELS) if x):
+        left = deadline - time.monotonic()
+        if left < 15:
+            break
+        try:
+            if PROVIDER == "anthropic":
+                code, data = _http("POST", "https://api.anthropic.com/v1/messages",
+                                   {"x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01"},
+                                   {"model": m, "max_tokens": 4000, "system": system,
+                                    "messages": [{"role": "user", "content": prompt}]}, timeout=min(90, left))
+                text = "".join(b.get("text", "") for b in (data or {}).get("content") or [] if b.get("type") == "text") if code == 200 else ""
+            else:
+                code, data = _http("POST", f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(m)}:generateContent?key={GEMINI_KEY}",
+                                   body={"systemInstruction": {"parts": [{"text": system}]},
+                                         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                                         "generationConfig": {"temperature": 0.2, "maxOutputTokens": 8192, "responseMimeType": "application/json"}},
+                                   timeout=min(90, left))
+                cand = ((data or {}).get("candidates") or [{}])[0] if code == 200 else {}
+                text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts") or [] if not p.get("thought"))
+            if code != 200 or not text.strip():
+                last = f"{m}: {code}"
+                continue
+            return lrn.parse_json(text)
+        except Timeout as e:
+            last = f"{m}: {e}"
+        except ValueError as e:
+            last = f"{m}: unreadable answer ({e})"
+    raise RuntimeError(f"The AI is busy — try again in a minute. ({last})")
 
 
 def _error_payload(e):

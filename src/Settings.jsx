@@ -6,6 +6,7 @@ import { DEFAULT_GATHERING_QUESTIONS, DEFAULT_GTD_STEPS } from "./lib/constants"
 import { useToast } from "./components/Toast";
 import ProductsSettings from "./components/ProductsSettings";
 import KnowledgeLibrary from "./components/KnowledgeLibrary";
+import AgentMemory from "./components/AgentMemory";
 import { fetchProducts } from "./lib/productsApi";
 import ThemeToggle from "./components/ThemeToggle";
 import { useTheme } from "./lib/ThemeContext";
@@ -149,6 +150,7 @@ export default function Settings({ session, profile, onBack, embedded = false })
         </div>
 
         <KnowledgeLibrary isAdmin={isAdmin} />
+        <AgentMemory isAdmin={isAdmin} />
 
         {isAdmin && (
           <>

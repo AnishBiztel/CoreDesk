@@ -282,3 +282,92 @@ export async function removeFromLibrary(path) {
   const { error } = await supabase.storage.from(LIBRARY_BUCKET).remove([path]);
   if (error) throw error;
 }
+
+// ---------- Learning memory (supabase-learning.sql) ----------
+// The AI model doesn't retrain; CoreDesk remembers approved work, corrections, feedback and lessons,
+// and the Assistant reads the relevant ones before each task.
+
+async function learnCall(op, body = {}) {
+  let res, out = null;
+  try {
+    res = await agentFetch({ action: "learn", op, ...body });
+    out = await res.json();
+  } catch {
+    throw Object.assign(new Error("Couldn't reach the Assistant."), { code: "network" });
+  }
+  if (!res.ok || out?.error) throw Object.assign(new Error(out?.message || "That didn't work. Try again."), { code: out?.error || String(res.status) });
+  return out;
+}
+
+export const addLesson = (lesson) => learnCall("add_lesson", lesson);
+export const updateLesson = (id, patch) => learnCall("update_lesson", { id, ...patch });
+export const suggestLessons = () => learnCall("suggest_lessons");
+// Best-effort: approving work must never fail because the memory is busy or not set up.
+export const saveExample = (ex) => learnCall("add_example", ex).catch((e) => { console.warn("[learning] example not saved:", e.message); });
+
+// Share of words changed between the draft and what was approved: 0 = untouched, 1 = rewritten.
+export function changeRatio(before, after) {
+  const words = (s) => String(s || "").toLowerCase().split(/\W+/).filter(Boolean);
+  const a = words(before), b = words(after);
+  if (!a.length && !b.length) return 0;
+  const count = new Map();
+  a.forEach((w) => count.set(w, (count.get(w) || 0) + 1));
+  let common = 0;
+  b.forEach((w) => { const n = count.get(w) || 0; if (n) { common++; count.set(w, n - 1); } });
+  return Math.round((1 - (2 * common) / (a.length + b.length)) * 1000) / 1000;
+}
+
+async function me() {
+  const { data } = await supabase.auth.getUser();
+  return data?.user || null;
+}
+
+export async function recordCorrection({ kind, clientId, title, before, after, chatNotes }) {
+  const ratio = changeRatio(before, after);
+  if (ratio < 0.01) return null; // approved as drafted
+  try {
+    const user = await me();
+    const { error } = await supabase.from("agent_corrections").insert({
+      kind, client_id: clientId || null, title: (title || "").slice(0, 200),
+      before_text: String(before || "").slice(0, 20000), after_text: String(after || "").slice(0, 20000),
+      chat_notes: String(chatNotes || "").slice(0, 4000), change_ratio: ratio,
+      created_by: user?.id, created_by_email: user?.email || "",
+    });
+    if (error) console.warn("[learning] correction not saved:", error.message);
+  } catch (e) { console.warn("[learning] correction not saved:", e.message); }
+  return ratio;
+}
+
+export async function sendFeedback({ rating, comment, question, answer, model }) {
+  const user = await me();
+  const { error } = await supabase.from("agent_feedback").insert({
+    rating, comment: (comment || "").slice(0, 2000), question: (question || "").slice(0, 4000),
+    answer: (answer || "").slice(0, 8000), model: model || "", created_by: user?.id, created_by_email: user?.email || "",
+  });
+  if (error) {
+    const missing = /does not exist|schema cache|not find/i.test(error.message || "");
+    throw new Error(missing ? "Feedback isn't set up yet — an admin needs to run supabase-learning.sql." : error.message);
+  }
+}
+
+// Everything the Settings → Agent memory card shows.
+export async function loadLearning() {
+  const since = (days) => new Date(Date.now() - days * 864e5).toISOString();
+  const [lessons, examples, feedback, corrections] = await Promise.all([
+    supabase.from("agent_lessons").select("id, text, stage, client_id, status, source, why, uses, last_used_at, created_by_email, approved_by_email, created_at").order("created_at", { ascending: false }).limit(500),
+    supabase.from("agent_examples").select("id, kind, client_id, title, created_by_email, created_at").order("created_at", { ascending: false }).limit(200),
+    supabase.from("agent_feedback").select("id, rating, comment, question, reviewed, created_by_email, created_at").gte("created_at", since(60)).order("created_at", { ascending: false }).limit(500),
+    supabase.from("agent_corrections").select("id, kind, title, change_ratio, reviewed, created_at").gte("created_at", since(60)).order("created_at", { ascending: false }).limit(500),
+  ]);
+  const err = lessons.error || examples.error || feedback.error || corrections.error;
+  if (err) {
+    const missing = /does not exist|schema cache|not find/i.test(err.message || "");
+    throw Object.assign(new Error(missing ? "The learning memory isn't set up yet." : err.message), { code: missing ? "no_table" : "db" });
+  }
+  return { lessons: lessons.data || [], examples: examples.data || [], feedback: feedback.data || [], corrections: corrections.data || [] };
+}
+
+export async function deleteLearningRow(table, id) {
+  const { error } = await supabase.from(table).delete().eq("id", id);
+  if (error) throw error;
+}
