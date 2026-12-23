@@ -131,8 +131,11 @@ async function main() {
       await ev(`(() => { const b = document.querySelector('.navrail-footer'); if (!b) throw new Error('Settings button not found'); b.click(); return true; })()`);
       await sleep(1000);
       await shot(`${mode}-9-settings`);
+      await ev(`document.querySelector('.member-row')?.scrollIntoView({ block: 'center' }); true`);
+      await sleep(400);
+      await shot(`${mode}-10-settings-team`);
     }
-    console.log(`Saved ${PAGES.length * 2 + 4} screenshots to ${path.relative(ROOT, OUT)}`);
+    console.log(`Saved ${PAGES.length * 2 + 6} screenshots to ${path.relative(ROOT, OUT)}`);
     if (errors.length) {
       console.log("Page errors:\n" + errors.map((e) => "  " + e.split("\n")[0]).join("\n"));
       process.exitCode = 1;

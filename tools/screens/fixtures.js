@@ -41,7 +41,7 @@ const chats = [
   { id: "ch3", user_id: U, user_email: "demo@example.com", title: "Weekly pipeline summary", title_locked: false, client_ids: [], messages: [], message_count: 2, search_text: "", pinned: false, created_at: day(-8), updated_at: day(-7) },
 ];
 export const FIXTURES = {
-  profiles: [{ id: U, email: "demo@example.com", role: "admin", created_at: day(-90) }, { id: "u2", email: "teammate@example.com", role: "member", created_at: day(-80) }],
+  profiles: [{ id: U, email: "demo@example.com", full_name: "Demo User", role: "admin", owner: true, created_at: day(-90) }, { id: "u3", email: "lead@example.com", role: "admin", owner: false, created_at: day(-85) }, { id: "u2", email: "teammate@example.com", role: "member", owner: false, created_at: day(-80) }],
   workspace_settings: [{ id: 1, gathering_questions: gq, gtd_steps: [], updated_at: day(-10) }],
   companies, clients,
   products: [{ id: P1, name: "Vision Inspection", color: "#2563EB", gathering_questions: [], gtd_steps: [], sort: 0, created_at: day(-100) }, { id: P2, name: "RoboArm", color: "#0D9488", gathering_questions: [], gtd_steps: [], sort: 1, created_at: day(-100) }],

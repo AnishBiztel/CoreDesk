@@ -17,6 +17,7 @@ export default function TopNav({
   activeTab,
   onNavigate,
   userEmail,
+  userName = "",
   onOpenSettings,
   onNewClient,
   syncState,
@@ -95,8 +96,8 @@ export default function TopNav({
         </div>
 
         <button className="navrail-footer" onClick={onOpenSettings}>
-          <span className="navrail-footer-avatar">{initials(userEmail)}</span>
-          <span className="navrail-footer-email">{userEmail}</span>
+          <span className="navrail-footer-avatar">{initials(userName || userEmail)}</span>
+          <span className="navrail-footer-email" title={userEmail}>{userName || userEmail}</span>
           <Settings size={14} />
         </button>
       </aside>
@@ -156,8 +157,8 @@ export default function TopNav({
             </div>
 
             <button className="navrail-footer" style={{ marginTop: 10 }} onClick={() => { setMoreOpen(false); onOpenSettings(); }}>
-              <span className="navrail-footer-avatar">{initials(userEmail)}</span>
-              <span className="navrail-footer-email">{userEmail}</span>
+              <span className="navrail-footer-avatar">{initials(userName || userEmail)}</span>
+              <span className="navrail-footer-email" title={userEmail}>{userName || userEmail}</span>
               <Settings size={14} />
             </button>
             <div className="mobile-sheet-row" onClick={() => { setMoreOpen(false); onLogout(); }}>

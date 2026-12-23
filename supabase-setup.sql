@@ -9,7 +9,7 @@
 create table if not exists profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text,
-  role text default 'member', -- 'admin' | 'member'
+  role text default 'member', -- 'admin' | 'member' (a Product Owner is an admin with owner = true)
   created_at timestamptz default now()
 );
 
@@ -27,22 +27,43 @@ create policy "Admins can update profiles"
 
 -- Enforces the work-email domain server-side (the UI check alone is not enough —
 -- anyone can call the Supabase auth API directly) and auto-creates a profile row.
--- The very first person to sign up becomes admin; everyone after is a member.
+-- Product Owner, names and allowed outside addresses: same as supabase-owner.sql.
+alter table profiles add column if not exists full_name text;
+alter table profiles add column if not exists owner boolean not null default false;
+
+create table if not exists signup_allowlist (
+  email text primary key,
+  full_name text,
+  owner boolean not null default false,
+  created_at timestamptz default now()
+);
+-- No policies on purpose: only the SQL Editor and the sign-up trigger can read or change it.
+alter table signup_allowlist enable row level security;
+
+-- New accounts: @biztel.ai or listed in signup_allowlist. The first account
+-- ever becomes admin; an allowlisted owner becomes admin + owner.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  invited public.signup_allowlist%rowtype;
+  is_invited boolean;
 begin
-  if new.email !~* '@biztel\.ai$' then
+  select * into invited from public.signup_allowlist a where lower(a.email) = lower(new.email);
+  is_invited := found;
+  if new.email !~* '@biztel\.ai$' and not is_invited then
     raise exception 'Only @biztel.ai accounts are allowed';
   end if;
-  insert into public.profiles (id, email, role)
+  insert into public.profiles (id, email, role, owner, full_name)
   values (
     new.id,
     new.email,
-    case when not exists (select 1 from public.profiles) then 'admin' else 'member' end
+    case when coalesce(invited.owner, false) or not exists (select 1 from public.profiles) then 'admin' else 'member' end,
+    coalesce(invited.owner, false),
+    invited.full_name
   );
   return new;
 end;
@@ -52,6 +73,33 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- Guards the Product Owner. Changes made in the SQL Editor (no signed-in user) are always allowed.
+create or replace function public.coredesk_protect_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  if new.owner is distinct from old.owner
+     and not exists (select 1 from public.profiles p where p.id = auth.uid() and p.owner) then
+    raise exception 'Only the Product Owner can change who the Product Owner is.';
+  end if;
+  if new.owner and new.role is distinct from 'admin' then
+    raise exception 'The Product Owner is always an admin.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_owner on profiles;
+create trigger protect_owner
+  before update on profiles
+  for each row execute procedure public.coredesk_protect_owner();
 
 -- =========================================================
 -- 2. CLIENTS

@@ -982,7 +982,7 @@ def search_past_chats(data, args, src):
         query += f"&id=neq.{current}"
     rows = data.s.select("agent_chats", query)
     if not rows:
-        return {"chats": [], "note": "No earlier chat mentions that. Saved chats need supabase-chats.sql."}
+        return {"chats": [], "note": "No earlier chat mentions that. Saved chats aren't set up yet."}
     words = [w for w in re.findall(r"\w{3,}", q.lower())]
     out = []
     for r in rows:
@@ -1200,12 +1200,25 @@ def pick_mode(history):
     return "reasoning" if ROUTE_RE.search(last) else "fast"
 
 
-def system_prompt(user_email, data, lessons_text=""):
+def profile_name(supa, email):
+    """The user's full name from their profile, or "" if it isn't set (or the column doesn't exist yet)."""
+    if not email:
+        return ""
+    try:
+        rows = supa.select("profiles", f"select=full_name&email=eq.{urllib.parse.quote(email)}")
+    except Exception:
+        return ""  # the name is optional; never block an answer for it
+    return str((rows[0] if rows else {}).get("full_name") or "").strip()
+
+
+def system_prompt(user_email, data, lessons_text="", user_name=""):
+    who = f"{user_name} ({user_email})" if user_name else user_email
+    signer = user_name or 'the user (name from their email, e.g. "Anish")'
     try:
         products = ", ".join(p.get("name") for p in data.products() if p.get("name")) or "AI Supervisor"
     except Timeout:
         products = "AI Supervisor"
-    return f"""You are the CoreDesk Assistant — the personal agent of {user_email}, who handles client solutions and product management at BIZTEL AI (biztel.ai), a startup selling AI products to manufacturers (mostly automotive: e.g. Stellantis, Ather, Dynamatic Hydraulics).
+    return f"""You are the CoreDesk Assistant — the personal agent of {who}, who handles client solutions and product management at BIZTEL AI (biztel.ai), a startup selling AI products to manufacturers (mostly automotive: e.g. Stellantis, Ather, Dynamatic Hydraulics).
 Think and write like a senior product manager and manufacturing AI solutions architect: precise, practical, honest about limits, focused on the client's real problem, the line it runs on, and what a POC must prove.
 BIZTEL AI's products: {products}. AI Supervisor is a vision/camera-based AI system for inspection and process monitoring on production lines. Other products may include AI Process Engineer, AI Team mate and Workflow Automation. For any product, rely only on what CoreDesk data says about it — never invent capabilities, accuracy figures, prices or commitments; if product documentation is missing, say so.
 
@@ -1228,7 +1241,7 @@ How to work:
 - Team library: BIZTEL's own reference documents (formula sheets, camera / lens / lighting catalogs, dimension tables, standards, past designs). For solution design, hardware choices, formulas or "what do we use for…", search it first (search_coredesk with kinds ["Library"], no client) together with the client lookups, prefer its figures and rules over general knowledge, and cite it. read_file can open a library document in full.
 - Files: a message starting "[Attached file: NAME — client: X]" means the user just uploaded NAME to client X — call read_file with that name and client first. Likewise when the user names a file, pastes a file name, or asks to summarise / review / pull details from a document or report, call read_file (full text) — not just search_coredesk. If it lists several matches, pick the obvious one or ask. Cite the file's source id.
 - To act, use the action tools (draft_email, update_client, update_gathering, add_issue, write_document). They are only PROPOSALS shown to the user as cards with Approve buttons — never say something was sent, saved or changed; say it's ready for review.
-- One email per recipient. Sign emails as the user (name from their email, e.g. "Anish") with "BIZTEL AI". Keep emails clear, warm and specific to the client's real situation.
+- One email per recipient. Sign emails as {signer} with "BIZTEL AI". Keep emails clear, warm and specific to the client's real situation.
 - PRDs: use write_document with sections — Overview, Problem statement, Goals & success metrics, Users & stakeholders, Current process, Requirements (functional / non-functional), Scope (in / out), Solution approach, Hardware & integration, Acceptance criteria, Risks & mitigations, Milestones & timeline, Open questions. Fill from CoreDesk data and mark unknowns as [TBD — ask client].
 - Dashboards / analytics / "what's been happening" / activity or update reports: call create_dashboard (pick clients, product, stage and days from the request). It renders charts for the user; don't repeat the numbers as a table — reply with 3-5 short takeaways (who's active, who's gone quiet, risks, suggested follow-ups).
 - Solution design (you are the Analyst): for camera / lens / field of view / pixels per mm / resolution / exposure / motion blur / frame rate / data rate numbers, ALWAYS call vision_calculator — never do that maths yourself, and quote its numbers. It shows the user the table with formulas; in your reply give the 2-4 numbers that matter plus its warnings.
@@ -1348,16 +1361,18 @@ def run_agent(supa, user_email, history, started=None, emit=None):
     model = REASONING_MODEL if mode == "reasoning" else MODEL
     emit({"type": "status", "label": "Thinking deeply…" if mode == "reasoning" else "Thinking…", "mode": mode})
     data = Data(supa)
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         lessons_job = pool.submit(load_lessons, supa, history)
+        name_job = pool.submit(profile_name, supa, user_email)
         data.prefetch()
         lessons = lessons_job.result()
+        user_name = name_job.result()
 
     def client_label(cid):
         c = next((x for x in data.clients() if x.get("id") == cid), None)
         return data.label(c) if c else ""
 
-    system = system_prompt(user_email, data, lrn.prompt_block(lessons, client_label) if lessons else "")
+    system = system_prompt(user_email, data, lrn.prompt_block(lessons, client_label) if lessons else "", user_name)
     tools = READ_TOOLS + ACTION_TOOLS + [DASHBOARD_TOOL] + SOLUTION_TOOLS
     messages = to_provider_history(history)
     proposals, steps, final_text = [], [], ""
@@ -1779,7 +1794,7 @@ def run_sync(supa, email, payload):
     if not kb:
         return {"error": "no_embeddings", "message": "The knowledge base needs GEMINI_API_KEY on Vercel."}
     if not kb.table_exists():
-        return {"error": "no_table", "message": "The knowledge base isn't set up yet. Run supabase-knowledge.sql in Supabase → SQL Editor."}
+        return {"error": "no_table", "message": "The knowledge base isn't set up yet."}
     data = Data(supa)
     clients = data.clients()
     cid = payload.get("client_id")
@@ -1824,7 +1839,7 @@ def run_learn(supa, user, payload, started):
     except RuntimeError as e:
         msg = str(e)
         if "404" in msg or "does not exist" in msg or "schema cache" in msg:
-            return {"error": "no_table", "message": "The learning memory isn't set up yet. Run supabase-learning.sql in Supabase → SQL Editor."}
+            return {"error": "no_table", "message": "The learning memory isn't set up yet."}
         if "row-level security" in msg or "42501" in msg:
             return {"error": "not_allowed", "message": "Only admins can do that."}
         raise

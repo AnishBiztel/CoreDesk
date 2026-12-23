@@ -7,6 +7,7 @@ import {
 import { fetchCompanies, insertCompany, renameCompany as renameCompanyRow } from "./lib/companyApi";
 import { fetchProducts, templatesForProduct } from "./lib/productsApi";
 import { initials, uid } from "./lib/helpers";
+import { isAdminProfile } from "./lib/roles";
 import { refreshWhenIdle } from "./lib/editGuard";
 import { useToast } from "./components/Toast";
 import { useConfirm } from "./components/ConfirmDialog";
@@ -51,7 +52,7 @@ export default function Workspace({ session, profile }) {
   const [templates, setTemplates] = useState(null);
   const fileInputRef = useRef(null);
   const userEmail = session?.user?.email || "";
-  const isAdmin = profile?.role === "admin";
+  const isAdmin = isAdminProfile(profile);
   const toast = useToast();
   const confirmDialog = useConfirm();
 
@@ -461,6 +462,7 @@ export default function Workspace({ session, profile }) {
         activeTab={topNavTab}
         onNavigate={handleTopNavigate}
         userEmail={userEmail}
+        userName={profile?.full_name || ""}
         onOpenSettings={() => { setMainView("settings"); setSelectedId(null); }}
         onNewClient={addClient}
         syncState={saveState}

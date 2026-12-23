@@ -13,6 +13,7 @@ import { useTheme } from "./lib/ThemeContext";
 import FontToggle from "./components/FontToggle";
 import { useFont } from "./lib/FontContext";
 import AccentPicker from "./components/AccentPicker";
+import { isAdminProfile, roleLabel } from "./lib/roles";
 
 export default function Settings({ session, profile, onBack, embedded = false }) {
   const { theme } = useTheme();
@@ -30,7 +31,7 @@ export default function Settings({ session, profile, onBack, embedded = false })
   // null = loading, [] = products table not set up yet (old shared templates shown)
   const [products, setProducts] = useState(null);
 
-  const isAdmin = profile?.role === "admin";
+  const isAdmin = isAdminProfile(profile);
   const toast = useToast();
 
   useEffect(() => {
@@ -108,7 +109,8 @@ export default function Settings({ session, profile, onBack, embedded = false })
           <div>
             <h1 className="page-title">Settings</h1>
             <div className="page-sub">
-              Signed in as {session?.user?.email} {profile?.role && <span className="badge badge-accent" style={{ marginLeft: 8 }}>{profile.role}</span>}
+              Signed in as {profile?.full_name ? `${profile.full_name} · ${session?.user?.email}` : session?.user?.email}
+              {profile && <span className="badge badge-accent" style={{ marginLeft: 8 }}>{roleLabel(profile)}</span>}
             </div>
           </div>
         </div>
@@ -159,13 +161,19 @@ export default function Settings({ session, profile, onBack, embedded = false })
             <div className="card settings-card">
               <div className="settings-section-title"><Shield size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Team &amp; roles</div>
               {members === null && <div className="no-items">Loading…</div>}
-              {members && members.map((m) => (
+              {members && [...members].sort((a, b) => (b.owner === true) - (a.owner === true)).map((m) => (
                 <div className="member-row" key={m.id}>
-                  <span style={{ flex: 1 }}>{m.email}</span>
-                  <select className="input" style={{ width: 120 }} value={m.role} onChange={(e) => handleRoleChange(m.id, e.target.value)}>
-                    <option value="member">Member</option>
-                    <option value="admin">Admin</option>
-                  </select>
+                  <span style={{ flex: 1 }}>
+                    {m.full_name ? <>{m.full_name} <span className="member-email">{m.email}</span></> : m.email}
+                  </span>
+                  {m.owner ? (
+                    <span className="member-owner" title="Has every permission. Only a Product Owner can change this.">{roleLabel(m)}</span>
+                  ) : (
+                    <select className="input" style={{ width: 120 }} value={m.role} onChange={(e) => handleRoleChange(m.id, e.target.value)}>
+                      <option value="member">Member</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  )}
                 </div>
               ))}
             </div>

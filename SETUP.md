@@ -39,6 +39,8 @@ click **Backup** in the app before running it.
 8. `supabase-learning.sql`: Assistant learning memory and feedback (needs step 7 first)
 9. `supabase-chats.sql`: saved Assistant chats on every device
 10. `supabase-library.sql`: Settings → Knowledge library
+11. `supabase-owner.sql`: Product Owner role, names, and sign-in for chosen
+    addresses outside @biztel.ai (see section 6)
 
 **Note on roles:** the very first person to sign up becomes an **admin**
 automatically; everyone after that is a **member**. Admins can permanently
@@ -105,7 +107,19 @@ controlled entirely by which accounts exist in Supabase. To set up your team:
    (`supabase-setup.sql`, already run) apply automatically the moment each
    account is created, exactly as if they'd signed up themselves. The first
    of the three to log in becomes admin.
-4. Since `BIZTEL2026` is a shared starting password, it's worth having each
+4. **Product Owner, or anyone outside @biztel.ai:** run `supabase-owner.sql`
+   once, then add the person to the allowed list in **SQL Editor**:
+
+   ```sql
+   insert into signup_allowlist (email, full_name, owner)
+   values ('name@example.com', 'Full Name', true)
+   on conflict (email) do update set full_name = excluded.full_name, owner = excluded.owner;
+   ```
+
+   Use `false` instead of `true` for a normal outside teammate. Then create
+   their account as in step 2. A Product Owner is an admin that other admins
+   can't demote; only a Product Owner (or the SQL Editor) can change who it is.
+5. Since `BIZTEL2026` is a shared starting password, it's worth having each
    person change it the first time they log in — click the gear icon in the
    nav rail → Settings → Change password. That's already built in; no
    further setup needed.
