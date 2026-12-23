@@ -1,15 +1,9 @@
-/* Today page (was Overview/Dashboard): what needs attention, then the pipeline. */
+/* Overview page: numbers, project status chart, what needs attention, then the pipeline. */
 
 .today .page-header { margin-bottom: 18px; }
+.today .project-status-card { margin-bottom: 28px; }
+.today-heading { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--ink); }
 
-.today-stages { margin-bottom: 26px; }
-.today-stage-bar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--line); }
-.today-stage-bar > span { min-width: 6px; }
-.today-stage-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 12.5px; }
-.today-stage-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.today-stage-legend b { font-weight: 600; color: var(--ink); }
-.today-stage-legend .is-zero { color: var(--muted-2); }
-.today-stage-legend .is-zero .stage-pill, .today-stage-legend .is-zero b { color: var(--muted-2); }
 
 .today-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 34px; }
 @media (max-width: 900px) { .today-grid { grid-template-columns: minmax(0, 1fr); } }

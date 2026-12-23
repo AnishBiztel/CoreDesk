@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, MessageCircle } from "../lib/icons";
-import { STAGES, STAGE_COLORS, PRIORITY_COLORS, STUCK_STAGE_DAYS, STALE_DAYS } from "../lib/constants";
+import { STAGES, PRIORITY_COLORS, STUCK_STAGE_DAYS, STALE_DAYS } from "../lib/constants";
 import { daysSince, timeAgo } from "../lib/helpers";
 import { daysFromToday, formatTime, parseISODate, toISODate } from "../lib/dates";
 import { fetchEvents } from "../lib/scheduleApi";
 import StageLabel from "./ui/StageLabel";
+import ProjectStatusChart from "./ProjectStatusChart";
 import DueDate from "./ui/DueDate";
 
 // Stages where a client is still being won or built; long stays here mean something is stuck.
@@ -90,8 +91,11 @@ export default function Dashboard({ allClients, filtered, onSelect, updateClient
   );
   const clientsById = useMemo(() => Object.fromEntries(allClients.map((c) => [c.id, c])), [allClients]);
 
-  const stageCounts = STAGES.map((s) => ({ stage: s, count: active.filter((c) => c.stage === s).length }));
   const churnedCount = allClients.length - active.length;
+  const issueCount = openIssues.length;
+  const specsPending = allClients.reduce((sum, c) => sum + c.specs.filter((s) => s.status === "Draft" || s.status === "Reviewed with Eng").length, 0);
+  const pastLead = active.filter((c) => c.stage !== "Lead").length;
+  const velocity = active.length ? Math.round((pastLead / active.length) * 100) : 0;
   const columns = churnedCount ? [...STAGES, "Churned"] : STAGES;
   const byStage = (stage) => filtered.filter((c) => (stage === "Churned" ? c.churned : !c.churned && c.stage === stage));
 
@@ -101,30 +105,34 @@ export default function Dashboard({ allClients, filtered, onSelect, updateClient
     <div className="main-inner today">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Today</h1>
-          <div className="page-sub">{todayLabel} · {active.length} active client{active.length === 1 ? "" : "s"}</div>
+          <h1 className="page-title">Overview</h1>
+          <div className="page-sub">{todayLabel}</div>
         </div>
       </div>
 
-      {/* One small stage summary instead of three charts of the same numbers. */}
-      {active.length > 0 && (
-        <div className="today-stages" aria-label="Clients by stage">
-          <div className="today-stage-bar">
-            {stageCounts.filter((s) => s.count).map((s) => (
-              <span key={s.stage} style={{ flexGrow: s.count, background: STAGE_COLORS[s.stage] }} title={`${s.stage}: ${s.count}`} />
-            ))}
-          </div>
-          <div className="today-stage-legend">
-            {stageCounts.map((s) => (
-              <span key={s.stage} className={s.count ? "" : "is-zero"}>
-                <StageLabel stage={s.stage} /> <b className="num">{s.count}</b>
-              </span>
-            ))}
-            {churnedCount > 0 && <span className="is-zero"><StageLabel stage="Churned" churned /> <b className="num">{churnedCount}</b></span>}
-          </div>
+      {/* One set of numbers (the old top boxes and the right-hand panel showed the same ones). */}
+      <div className="kpi-row">
+        <div className="kpi-card kpi-card-neutral">
+          <div className="kpi-num num">{active.length}</div>
+          <div className="kpi-label">Active clients{churnedCount ? ` · ${allClients.length} in total` : ""}</div>
         </div>
-      )}
+        <div className={"kpi-card " + (issueCount ? "kpi-card-red" : "kpi-card-neutral")}>
+          <div className="kpi-num num">{issueCount}</div>
+          <div className="kpi-label">Open issue{issueCount === 1 ? "" : "s"}</div>
+        </div>
+        <div className="kpi-card kpi-card-neutral">
+          <div className="kpi-num num">{specsPending}</div>
+          <div className="kpi-label">Spec{specsPending === 1 ? "" : "s"} waiting for review or approval</div>
+        </div>
+        <div className="kpi-card kpi-card-neutral" title="Share of active clients that have moved past the Lead stage">
+          <div className="kpi-num num">{velocity}%</div>
+          <div className="kpi-label">Pipeline velocity · past Lead</div>
+        </div>
+      </div>
 
+      <ProjectStatusChart clients={allClients} />
+
+      <h2 className="today-heading">Needs attention</h2>
       <div className="today-grid">
         <Section title="Overdue" count={overdue.length} tone="danger" empty="Nothing overdue.">
           {overdue.map((c) => (

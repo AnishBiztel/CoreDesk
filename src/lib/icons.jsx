@@ -304,7 +304,7 @@ export function ColorIcon({ name, size = 20, className, style, alt = "" }) {
 }
 
 // Navigation icons: single-colour, so the menu stays calm. The selected item takes the accent colour (styles/ui.css).
-export const NavOverview = makeIcon("task_list_square_ltr", "NavOverview");
+export const NavOverview = makeIcon("grid", "NavOverview");
 export const NavClients = makeIcon("building", "NavClients");
 export const NavSupport = makeIcon("headset", "NavSupport");
 export const NavRoadmap = makeIcon("map", "NavRoadmap");

@@ -67,3 +67,4 @@ select.input.status-pill-select {
 .dp-tab { margin-right: 22px; }
 
 .bom-table input.input.bom-price { width: 110px; text-align: right; }
+.project-status-row-label { font-weight: 400; }

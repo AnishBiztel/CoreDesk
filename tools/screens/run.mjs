@@ -20,7 +20,7 @@ const OUT = path.join(ROOT, "screens-out", runName);
 const DIST = path.join(os.tmpdir(), "coredesk-screens-dist");
 
 const PAGES = [
-  ["Today", "1-today"],
+  ["Overview", "1-overview"],
   ["Clients", "2-clients"],
   ["Assistant", "3-assistant"],
   ["Live Support", "4-live-support"],
@@ -136,6 +136,14 @@ async function main() {
     }
   } finally {
     ws?.close();
+    // Ask the browser to shut down cleanly (this ends all its helper processes), then make sure.
+    try {
+      const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${debugPort}/json/version`)).json();
+      const control = new WebSocket(webSocketDebuggerUrl);
+      await new Promise((r, j) => { control.onopen = r; control.onerror = j; });
+      control.send(JSON.stringify({ id: 1, method: "Browser.close" }));
+      await sleep(1500);
+    } catch { /* already closed */ }
     // Edge and Chrome start helper processes; stop the whole group, not just the first one.
     if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(browser.pid), "/T", "/F"], { stdio: "ignore" });
     else browser.kill();
