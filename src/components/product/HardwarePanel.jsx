@@ -35,6 +35,15 @@ function PriceField({ value, onCommit }) {
 export default function HardwarePanel({ items, features, clients, onAdd, onUpdate, onDelete }) {
   const [clientFilter, setClientFilter] = useState("all"); // "all" | "unassigned" | a client id
   const confirmDialog = useConfirm();
+  const tableRef = useRef(null);
+
+  // A component added while one client is shown belongs to that client, so it
+  // appears in the list straight away; the cursor goes to its name.
+  function handleAdd() {
+    const forClient = clientFilter !== "all" && clientFilter !== "unassigned" ? { client_id: clientFilter } : {};
+    onAdd(forClient);
+    setTimeout(() => tableRef.current?.querySelector("tbody tr input")?.focus(), 50);
+  }
 
   function featureTitle(id) {
     return features.find((f) => f.id === id)?.title || "";
@@ -81,7 +90,7 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
             {clients.map((c) => <option key={c.id} value={c.id}>{c.name || "Untitled client"}</option>)}
           </select>
           <button className="btn btn-sm" onClick={handleExport}><Download size={13} /> Download Excel</button>
-          <button className="btn btn-primary btn-sm" onClick={onAdd}><Plus size={13} /> Add component</button>
+          <button className="btn btn-primary btn-sm" onClick={handleAdd}><Plus size={13} /> Add component</button>
         </div>
       </div>
 
@@ -89,7 +98,7 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
 
       {filtered.length > 0 && (
         <div className="card" style={{ overflowX: "auto" }}>
-          <table className="data-table bom-table">
+          <table className="data-table bom-table" ref={tableRef}>
             <thead>
               <tr>
                 <th>Component name</th>

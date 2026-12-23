@@ -122,13 +122,13 @@ export default function ProductWorkspace({ session, initialTab }) {
     patchFeature(featureId, { release_id: releaseId });
   }
 
-  async function addHardware() {
-    const item = emptyHardware();
+  async function addHardware(defaults = {}) {
+    const item = { ...emptyHardware(), ...defaults };
     setHardware((hs) => [item, ...hs]);
     try {
       await insertHardware(item, userId);
     } catch (e) {
-      toast.error("Couldn't add component", e.message, addHardware);
+      toast.error("Couldn't add component", e.message, () => addHardware(defaults));
       loadAll();
     }
   }
