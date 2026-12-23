@@ -1,9 +1,36 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { Plus, Trash2, Download } from "../../lib/icons";
 import { HARDWARE_STATUSES, HARDWARE_STATUS_COLORS } from "../../lib/constants";
 import DebouncedField from "../DebouncedField";
 import { exportToExcel } from "../../lib/excel";
 import { useConfirm } from "../ConfirmDialog";
+
+// Price shown as "₹85,000"; click to type a plain number.
+function PriceField({ value, onCommit }) {
+  const [draft, setDraft] = useState(null); // null = not editing
+  const cancelled = useRef(false);
+  const amount = Number(value) || 0;
+  if (draft === null) {
+    return (
+      <input className="input num bom-price" readOnly aria-label="Price" placeholder="₹0"
+        value={amount ? "₹" + amount.toLocaleString("en-IN") : ""}
+        onFocus={() => { cancelled.current = false; setDraft(amount ? String(amount) : ""); }} />
+    );
+  }
+  return (
+    <input className="input num bom-price" autoFocus inputMode="decimal" aria-label="Price" value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        const next = Number(String(draft).replace(/[^0-9.]/g, "")) || 0;
+        setDraft(null);
+        if (!cancelled.current && next !== amount) onCommit(next);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") { cancelled.current = true; e.currentTarget.blur(); }
+      }} />
+  );
+}
 
 export default function HardwarePanel({ items, features, clients, onAdd, onUpdate, onDelete }) {
   const [clientFilter, setClientFilter] = useState("all"); // "all" | "unassigned" | a client id
@@ -44,7 +71,8 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
     <div className="main-inner">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Hardware / BOM Tracker</h1>
+          <h1 className="page-title">Hardware / BOM</h1>
+          <div className="page-sub">Click any cell to edit it.</div>
         </div>
         <div className="page-actions">
           <select className="input" style={{ width: 180 }} value={clientFilter} onChange={(e) => setClientFilter(e.target.value)}>
@@ -61,7 +89,7 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
 
       {filtered.length > 0 && (
         <div className="card" style={{ overflowX: "auto" }}>
-          <table className="data-table">
+          <table className="data-table bom-table">
             <thead>
               <tr>
                 <th>Component name</th>
@@ -79,7 +107,7 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
             <tbody>
               {filtered.map((h) => (
                 <tr key={h.id} style={{ cursor: "default" }} onClick={(e) => e.stopPropagation()}>
-                  <td style={{ minWidth: 160 }}>
+                  <td style={{ minWidth: 220 }}>
                     <DebouncedField value={h.name} onCommit={(v) => onUpdate(h.id, { name: v })} />
                   </td>
                   <td style={{ minWidth: 130 }}>
@@ -96,10 +124,10 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
                   <td style={{ minWidth: 110 }}>
                     <DebouncedField value={h.lead_time} onCommit={(v) => onUpdate(h.id, { lead_time: v })} />
                   </td>
-                  <td>
+                  <td style={{ minWidth: 160 }}>
                     <select
                       className="input status-pill-select"
-                      style={{ background: HARDWARE_STATUS_COLORS[h.status] || "var(--panel-3)" }}
+                      style={{ "--status": HARDWARE_STATUS_COLORS[h.status] || "var(--muted-2)" }}
                       value={h.status || "In Stock"}
                       onChange={(e) => onUpdate(h.id, { status: e.target.value })}
                     >
@@ -107,12 +135,7 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
                     </select>
                   </td>
                   <td>
-                    <DebouncedField
-                      value={h.price}
-                      type="number"
-                      style={{ width: 90 }}
-                      onCommit={(v) => onUpdate(h.id, { price: Number(v) || 0 })}
-                    />
+                    <PriceField value={h.price} onCommit={(v) => onUpdate(h.id, { price: v })} />
                   </td>
                   <td style={{ minWidth: 180 }}>
                     <DebouncedField value={h.vendor_note} onCommit={(v) => onUpdate(h.id, { vendor_note: v })} />
@@ -132,6 +155,8 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
                   <td>
                     <button
                       className="icon-btn danger"
+                      aria-label={`Delete ${h.name || "component"}`}
+                      title="Delete component"
                       onClick={() => confirmDialog(`Delete "${h.name || "this component"}"?`).then((ok) => ok && onDelete(h.id))}
                     >
                       <Trash2 size={14} />

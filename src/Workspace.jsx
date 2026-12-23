@@ -24,7 +24,6 @@ import AssistantPage from "./components/AssistantPage";
 import { SUPPORT_STAGES } from "./lib/constants";
 import TopNav from "./components/TopNav";
 import Logo from "./components/Logo";
-import RightRail from "./components/RightRail";
 import ClientDrawer from "./components/ClientDrawer";
 
 export default function Workspace({ session, profile }) {
@@ -531,7 +530,6 @@ export default function Workspace({ session, profile }) {
           )}
         </div>
 
-        {mainView === "dashboard" && <RightRail allClients={productClients} />}
       </div>
 
       <ClientDrawer open={!!selected} onClose={() => setSelectedId(null)}>

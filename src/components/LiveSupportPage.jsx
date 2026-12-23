@@ -10,10 +10,6 @@ export default function LiveSupportPage({ clients, userEmail, userId, isAdmin, o
 
   return (
     <div className="main-inner">
-      <nav className="breadcrumb" aria-label="Breadcrumb">
-        <span>Home</span> <span className="breadcrumb-sep">/</span> <span className="breadcrumb-current">Live Support</span>
-      </nav>
-
       <div className="page-header">
         <div>
           <h1 className="page-title">Live Support</h1>

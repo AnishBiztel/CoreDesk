@@ -1,313 +1,248 @@
-import { useState, useMemo, useRef } from "react";
-import { Plus, LayoutGrid, Table2, Download, AlertTriangle, ChevronRight, Check, MessageCircle } from "../lib/icons";
+import { useEffect, useMemo, useState } from "react";
+import { Check, MessageCircle } from "../lib/icons";
 import { STAGES, STAGE_COLORS, PRIORITY_COLORS, STUCK_STAGE_DAYS, STALE_DAYS } from "../lib/constants";
-import { daysSince, isOverdue, toCSV, downloadBlob } from "../lib/helpers";
-import { computeHealthScore } from "../lib/health";
-import ProjectStatusChart from "./ProjectStatusChart";
+import { daysSince, timeAgo } from "../lib/helpers";
+import { daysFromToday, formatTime, parseISODate, toISODate } from "../lib/dates";
+import { fetchEvents } from "../lib/scheduleApi";
+import StageLabel from "./ui/StageLabel";
+import DueDate from "./ui/DueDate";
 
-function stageDuration(c) {
-  return daysSince(c.stageEnteredAt);
+// Stages where a client is still being won or built; long stays here mean something is stuck.
+const MOVING_STAGES = ["Lead", "Discovery", "POC", "Contract"];
+
+function clientName(c) {
+  return c.name || "Untitled client";
 }
 
-export default function Dashboard({ allClients, filtered, onSelect, onAddClient, initialView, updateClient, toggleIssue }) {
-  const [view, setViewState] = useState(initialView || "kanban");
-  const pipelineRef = useRef(null);
-  // The board/table sits below the status chart and Needs attention list, so
-  // switching views also scrolls it into sight — otherwise the click looks dead.
-  function setView(v) {
-    setViewState(v);
-    requestAnimationFrame(() => pipelineRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }
-  const [sortKey, setSortKey] = useState("updatedAt");
-  const [sortDir, setSortDir] = useState("desc");
+function Dept({ c }) {
+  return c.departmentName ? <span className="today-dept"> · {c.departmentName}</span> : null;
+}
 
-  const kpis = useMemo(() => {
-    const active = allClients.filter((c) => !c.churned);
-    const issues = active.reduce((sum, c) => sum + c.issues.filter((i) => !i.resolved).length, 0);
-    const pending = allClients.reduce(
-      (sum, c) => sum + c.specs.filter((s) => s.status === "Draft" || s.status === "Reviewed with Eng").length,
-      0
-    );
-    return { total: allClients.length, active: active.length, issues, pending };
-  }, [allClients]);
+// One titled list on the Today page. Shows a quiet line when there is nothing to do.
+function Section({ title, count, tone, empty, children }) {
+  return (
+    <section className="today-section">
+      <header className="today-section-head">
+        <h2>{title}</h2>
+        {count > 0 && <span className="today-count" data-tone={tone}>{count}</span>}
+      </header>
+      {count > 0 ? <div className="today-list">{children}</div> : <div className="today-empty">{empty}</div>}
+    </section>
+  );
+}
 
-  // "Needs attention": every active client whose health score has dropped into
-  // Watch or At risk, worst first — so the thing most likely to slip is on top.
-  const needsAttention = useMemo(() => {
-    return allClients
-      .filter((c) => !c.churned)
-      .map((c) => ({ client: c, health: computeHealthScore(c) }))
-      .filter((x) => x.health.band === "watch" || x.health.band === "critical")
-      .sort((a, b) => a.health.score - b.health.score);
-  }, [allClients]);
+export default function Dashboard({ allClients, filtered, onSelect, updateClient, toggleIssue }) {
+  const [events, setEvents] = useState(null);
 
-  const columns = [...STAGES, "Churned"];
-  const byStage = (stage) =>
-    filtered.filter((c) => (stage === "Churned" ? c.churned : !c.churned && c.stage === stage));
+  useEffect(() => {
+    let alive = true;
+    fetchEvents()
+      .then((rows) => alive && setEvents(rows || []))
+      .catch(() => alive && setEvents([])); // schedule table not set up yet: just show nothing
+    return () => { alive = false; };
+  }, []);
 
-  function sortedRows() {
-    const rows = [...filtered];
-    rows.sort((a, b) => {
-      let av, bv;
-      switch (sortKey) {
-        case "name":
-          av = a.name.toLowerCase();
-          bv = b.name.toLowerCase();
-          break;
-        case "stage":
-          av = a.churned ? "Churned" : a.stage;
-          bv = b.churned ? "Churned" : b.stage;
-          break;
-        case "priority":
-          av = a.priority;
-          bv = b.priority;
-          break;
-        case "daysInStage":
-          av = stageDuration(a) ?? -1;
-          bv = stageDuration(b) ?? -1;
-          break;
-        case "nextActionDate":
-          av = a.nextActionDate || "9999";
-          bv = b.nextActionDate || "9999";
-          break;
-        default:
-          av = a.updatedAt || "";
-          bv = b.updatedAt || "";
-      }
-      if (av < bv) return sortDir === "asc" ? -1 : 1;
-      if (av > bv) return sortDir === "asc" ? 1 : -1;
-      return 0;
-    });
-    return rows;
-  }
+  const active = useMemo(() => allClients.filter((c) => !c.churned), [allClients]);
 
-  function toggleSort(key) {
-    if (sortKey === key) setSortDir(sortDir === "asc" ? "desc" : "asc");
-    else {
-      setSortKey(key);
-      setSortDir("asc");
-    }
-  }
+  const overdue = useMemo(
+    () => active
+      .filter((c) => c.nextActionDate && daysFromToday(c.nextActionDate) < 0)
+      .sort((a, b) => String(a.nextActionDate).localeCompare(String(b.nextActionDate))),
+    [active]
+  );
 
-  function exportCSV() {
-    const csv = toCSV(filtered, [
-      { label: "Name", value: (c) => c.name },
-      { label: "Contact", value: (c) => c.contact },
-      { label: "Industry", value: (c) => c.industry },
-      { label: "Stage", value: (c) => (c.churned ? "Churned" : c.stage) },
-      { label: "Priority", value: (c) => c.priority },
-      { label: "Next action", value: (c) => c.nextAction },
-      { label: "Due", value: (c) => c.nextActionDate },
-      { label: "Last contact", value: (c) => c.lastContact },
-      { label: "Days in stage", value: (c) => stageDuration(c) ?? "" },
-      { label: "Open issues", value: (c) => c.issues.filter((i) => !i.resolved).length },
-      { label: "Specs", value: (c) => c.specs.length },
-    ]);
-    downloadBlob(csv, "coredesk-clients-" + new Date().toISOString().slice(0, 10) + ".csv", "text/csv");
-  }
+  const dueSoon = useMemo(
+    () => active
+      .filter((c) => { const d = daysFromToday(c.nextActionDate); return d !== null && d >= 0 && d <= 7; })
+      .sort((a, b) => String(a.nextActionDate).localeCompare(String(b.nextActionDate))),
+    [active]
+  );
+
+  const openIssues = useMemo(
+    () => active
+      .flatMap((c) => c.issues.filter((i) => !i.resolved).map((issue) => ({ c, issue })))
+      .sort((a, b) => String(b.issue.createdAt || "").localeCompare(String(a.issue.createdAt || ""))),
+    [active]
+  );
+
+  // Clients going quiet: no contact for a while, or sitting in one stage too long.
+  const quiet = useMemo(
+    () => active
+      .map((c) => {
+        const sinceContact = c.lastContact ? daysSince(c.lastContact) : null;
+        const inStage = daysSince(c.stageEnteredAt);
+        const reasons = [];
+        if (sinceContact !== null && sinceContact > STALE_DAYS) reasons.push(`No contact for ${sinceContact} days`);
+        if (MOVING_STAGES.includes(c.stage) && inStage !== null && inStage > STUCK_STAGE_DAYS) reasons.push(`In ${c.stage} for ${inStage} days`);
+        return { c, reasons, stale: sinceContact !== null && sinceContact > STALE_DAYS, weight: Math.max(sinceContact || 0, inStage || 0) };
+      })
+      .filter((x) => x.reasons.length)
+      .sort((a, b) => b.weight - a.weight),
+    [active]
+  );
+
+  const todayISO = toISODate(new Date());
+  const todaysEvents = useMemo(
+    () => (events || [])
+      .filter((e) => !e.done && e.start_date <= todayISO && (e.end_date || e.start_date) >= todayISO)
+      .sort((a, b) => String(a.start_time || "").localeCompare(String(b.start_time || ""))),
+    [events, todayISO]
+  );
+  const clientsById = useMemo(() => Object.fromEntries(allClients.map((c) => [c.id, c])), [allClients]);
+
+  const stageCounts = STAGES.map((s) => ({ stage: s, count: active.filter((c) => c.stage === s).length }));
+  const churnedCount = allClients.length - active.length;
+  const columns = churnedCount ? [...STAGES, "Churned"] : STAGES;
+  const byStage = (stage) => filtered.filter((c) => (stage === "Churned" ? c.churned : !c.churned && c.stage === stage));
+
+  const todayLabel = parseISODate(todayISO).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="main-inner">
-      <nav className="breadcrumb" aria-label="Breadcrumb">
-        <span>Clients</span> <span className="breadcrumb-sep">/</span> <span className="breadcrumb-current">Dashboard</span>
-      </nav>
-
+    <div className="main-inner today">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Dashboard</h1>
-        </div>
-        <div className="page-actions">
-          <button className="btn btn-primary btn-sm" onClick={onAddClient}><Plus size={14} /> New client</button>
-          <div className="view-toggle">
-            <button className={view === "kanban" ? "active" : ""} onClick={() => setView("kanban")}>
-              <LayoutGrid size={13} /> Board
-            </button>
-            <button className={view === "table" ? "active" : ""} onClick={() => setView("table")}>
-              <Table2 size={13} /> Table
-            </button>
-          </div>
-          <button className="btn btn-sm" onClick={exportCSV}>
-            <Download size={13} /> Export CSV
-          </button>
+          <h1 className="page-title">Today</h1>
+          <div className="page-sub">{todayLabel} · {active.length} active client{active.length === 1 ? "" : "s"}</div>
         </div>
       </div>
 
-      <div className="kpi-row">
-        <div className="kpi-card kpi-card-neutral">
-          <div className="kpi-num">{kpis.total}</div>
-          <div className="kpi-label">Clients</div>
-          <div className="kpi-bar" style={{ background: "var(--accent)" }} />
-        </div>
-        <div className="kpi-card kpi-card-accent">
-          <div className="kpi-num">{kpis.active}</div>
-          <div className="kpi-label">Active</div>
-          <div className="kpi-bar" style={{ background: "var(--green)" }} />
-        </div>
-        <div className="kpi-card kpi-card-red">
-          <div className="kpi-num">{kpis.issues}</div>
-          <div className="kpi-label">Issues</div>
-          <div className="kpi-bar" style={{ background: "var(--red)" }} />
-        </div>
-        <div className="kpi-card kpi-card-amber">
-          <div className="kpi-num">{kpis.pending}</div>
-          <div className="kpi-label">Pending</div>
-          <div className="kpi-bar" style={{ background: "var(--amber)" }} />
-        </div>
-      </div>
-
-      <ProjectStatusChart clients={allClients} />
-
-      {needsAttention.length > 0 && (
-        <div className="attention-panel">
-          <div className="attention-panel-head">
-            <AlertTriangle size={14} />
-            Needs attention
-            <span className="attention-panel-count">{needsAttention.length}</span>
+      {/* One small stage summary instead of three charts of the same numbers. */}
+      {active.length > 0 && (
+        <div className="today-stages" aria-label="Clients by stage">
+          <div className="today-stage-bar">
+            {stageCounts.filter((s) => s.count).map((s) => (
+              <span key={s.stage} style={{ flexGrow: s.count, background: STAGE_COLORS[s.stage] }} title={`${s.stage}: ${s.count}`} />
+            ))}
           </div>
-          <div className="attention-list">
-            {needsAttention.map(({ client: c, health }) => {
-              const openIssues = c.issues.filter((i) => !i.resolved);
-              const overdueDays = c.nextActionDate && isOverdue(c.nextActionDate) ? daysSince(c.nextActionDate) : null;
-              const sinceContact = c.lastContact ? daysSince(c.lastContact) : null;
-              return (
-                <div className="attention-row" key={c.id} onClick={() => onSelect(c.id)}>
-                  <span className="health-badge" data-band={health.band}>{health.label} · {health.score}</span>
-                  <div className="attention-row-main">
-                    <span className="attention-row-name">
-                      {c.name || "Untitled client"}
-                      {c.departmentName && <span className="attention-row-dept"> — {c.departmentName}</span>}
-                    </span>
-                    <div className="attention-row-chips">
-                      {health.reasons.map((reason, i) => (
-                        <span className="attn-chip" key={i}>{reason}</span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="attention-row-actions">
-                    {openIssues.length === 1 && (
-                      <button
-                        className="attn-action-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleIssue(c.id, openIssues[0].id);
-                        }}
-                        title={openIssues[0].text}
-                      >
-                        <Check size={12} /> Resolve
-                      </button>
-                    )}
-                    {sinceContact !== null && sinceContact > STALE_DAYS && (
-                      <button
-                        className="attn-action-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateClient(c.id, { lastContact: new Date().toISOString() }, { action: "contact_logged", detail: "logged contact from the dashboard" });
-                        }}
-                      >
-                        <MessageCircle size={12} /> Log contact
-                      </button>
-                    )}
-                    {overdueDays !== null && (
-                      <span className="attn-overdue-flag">{overdueDays}d overdue</span>
-                    )}
-                  </div>
-                  <ChevronRight size={14} className="attention-row-arrow" />
-                </div>
-              );
-            })}
+          <div className="today-stage-legend">
+            {stageCounts.map((s) => (
+              <span key={s.stage} className={s.count ? "" : "is-zero"}>
+                <StageLabel stage={s.stage} /> <b className="num">{s.count}</b>
+              </span>
+            ))}
+            {churnedCount > 0 && <span className="is-zero"><StageLabel stage="Churned" churned /> <b className="num">{churnedCount}</b></span>}
           </div>
         </div>
       )}
 
-      <div ref={pipelineRef} className="pipeline-head">
-        <span className="pipeline-title">Pipeline</span>
-        <span className="pipeline-sub">{view === "kanban" ? "Board view · by stage" : "Table view · all clients"}</span>
-      </div>
-      {view === "kanban" ? (
-        <div className="kanban">
-          {columns.map((stage) => {
-            const cards = byStage(stage);
+      <div className="today-grid">
+        <Section title="Overdue" count={overdue.length} tone="danger" empty="Nothing overdue.">
+          {overdue.map((c) => (
+            <button key={c.id} type="button" className="today-row" onClick={() => onSelect(c.id)}>
+              <span className="today-row-main">
+                <span className="today-row-title">{c.nextAction || "Next action"}</span>
+                <span className="today-row-sub">{clientName(c)}<Dept c={c} /></span>
+              </span>
+              <DueDate date={c.nextActionDate} overdueStyle="count" />
+            </button>
+          ))}
+        </Section>
+
+        <Section title="Today's schedule" count={todaysEvents.length} empty={events === null ? "Loading…" : "Nothing scheduled today."}>
+          {todaysEvents.map((e) => {
+            const c = clientsById[e.client_id];
             return (
-              <div className="kanban-col" key={stage}>
-                <div className="kanban-col-head">
-                  <div className="kanban-col-title">
-                    <span className="kanban-col-dot" style={{ background: STAGE_COLORS[stage] }} />
-                    {stage}
-                  </div>
-                  <span className="kanban-col-count">{cards.length}</span>
-                </div>
-                <div className="kanban-cards">
-                  {cards.length === 0 && <div className="kanban-empty-col">No clients</div>}
-                  {cards.map((c) => {
-                    const dur = stageDuration(c);
-                    const stuck = dur !== null && dur > STUCK_STAGE_DAYS && !c.churned;
-                    const openIssues = c.issues.filter((i) => !i.resolved).length;
-                    return (
-                      <div className="kanban-card" key={c.id} onClick={() => onSelect(c.id)}>
-                        <div className="kanban-card-name">
-                          <span className="priority-dot" style={{ background: PRIORITY_COLORS[c.priority] }} />
-                          {c.name || "Untitled client"}
-                        </div>
-                        <div className="kanban-card-meta">
-                          {dur !== null && <span className={stuck ? "stuck-flag" : ""}>{dur}d in stage</span>}
-                          {isOverdue(c.nextActionDate) && !c.churned && <span className="overdue-flag">overdue</span>}
-                          {openIssues > 0 && <span>{openIssues} open</span>}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <button key={e.id} type="button" className="today-row" onClick={() => c && onSelect(c.id)} disabled={!c}>
+                <span className="today-time num">{e.start_time ? formatTime(e.start_time) : "All day"}</span>
+                <span className="today-row-main">
+                  <span className="today-row-title">{e.title || e.event_type}</span>
+                  <span className="today-row-sub">{e.event_type}{c ? <> · {clientName(c)}</> : null}</span>
+                </span>
+              </button>
             );
           })}
-        </div>
-      ) : (
-        <div className="card" style={{ overflowX: "auto" }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th onClick={() => toggleSort("name")}>Client</th>
-                <th onClick={() => toggleSort("stage")}>Stage</th>
-                <th onClick={() => toggleSort("priority")}>Priority</th>
-                <th onClick={() => toggleSort("daysInStage")}>Days in stage</th>
-                <th onClick={() => toggleSort("nextActionDate")}>Next action / due</th>
-                <th>Open issues</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortedRows().map((c) => {
-                const dur = stageDuration(c);
-                return (
-                  <tr key={c.id} onClick={() => onSelect(c.id)}>
-                    <td style={{ fontWeight: 600 }}>{c.name || "Untitled client"}</td>
-                    <td>
-                      <span className="stage-pill" data-stage={c.churned ? "Churned" : c.stage}>
-                        {c.churned ? "Churned" : c.stage}
-                      </span>
-                    </td>
-                    <td>{c.priority}</td>
-                    <td className="mono">{dur !== null ? dur + "d" : "—"}</td>
-                    <td>
-                      {c.nextAction || <span style={{ color: "var(--muted-2)" }}>—</span>}
-                      {c.nextActionDate && (
-                        <span className={"mono badge " + (isOverdue(c.nextActionDate) ? "badge-red" : "badge-muted")} style={{ marginLeft: 8 }}>
-                          {c.nextActionDate}
-                        </span>
-                      )}
-                    </td>
-                    <td>{c.issues.filter((i) => !i.resolved).length}</td>
-                  </tr>
-                );
-              })}
-              {sortedRows().length === 0 && (
-                <tr>
-                  <td colSpan={6} className="no-items">No clients match.</td>
-                </tr>
+        </Section>
+
+        <Section title="Due in the next 7 days" count={dueSoon.length} empty="Nothing due this week.">
+          {dueSoon.map((c) => (
+            <button key={c.id} type="button" className="today-row" onClick={() => onSelect(c.id)}>
+              <span className="today-row-main">
+                <span className="today-row-title">{c.nextAction || "Next action"}</span>
+                <span className="today-row-sub">{clientName(c)}<Dept c={c} /></span>
+              </span>
+              <DueDate date={c.nextActionDate} />
+            </button>
+          ))}
+        </Section>
+
+        <Section title="Open issues" count={openIssues.length} tone="danger" empty="No open issues.">
+          {openIssues.map(({ c, issue }) => (
+            <div key={issue.id} className="today-row" role="button" tabIndex={0} onClick={() => onSelect(c.id)}
+              onKeyDown={(e) => { if (e.key === "Enter") onSelect(c.id); }}>
+              <span className="today-row-main">
+                <span className="today-row-title">{issue.text}</span>
+                <span className="today-row-sub">{clientName(c)}<Dept c={c} />{issue.createdAt ? ` · ${timeAgo(issue.createdAt)}` : ""}</span>
+              </span>
+              <button type="button" className="btn btn-sm btn-ghost today-action"
+                onClick={(e) => { e.stopPropagation(); toggleIssue(c.id, issue.id); }}>
+                <Check size={13} /> Resolve
+              </button>
+            </div>
+          ))}
+        </Section>
+
+        <Section title="Going quiet" count={quiet.length} empty="Every client has recent contact and is moving.">
+          {quiet.map(({ c, reasons, stale }) => (
+            <div key={c.id} className="today-row" role="button" tabIndex={0} onClick={() => onSelect(c.id)}
+              onKeyDown={(e) => { if (e.key === "Enter") onSelect(c.id); }}>
+              <span className="today-row-main">
+                <span className="today-row-title">{clientName(c)}<Dept c={c} /></span>
+                <span className="today-row-sub">{reasons.join(" · ")}</span>
+              </span>
+              {stale && (
+                <button type="button" className="btn btn-sm btn-ghost today-action"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    updateClient(c.id, { lastContact: new Date().toISOString() }, { action: "contact_logged", detail: "logged contact from Today" });
+                  }}>
+                  <MessageCircle size={13} /> Log contact
+                </button>
               )}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </div>
+          ))}
+        </Section>
+      </div>
+
+      <div className="pipeline-head">
+        <span className="pipeline-title">Pipeline</span>
+        <span className="pipeline-sub">By stage · click a client to open it</span>
+      </div>
+      <div className="kanban today-kanban">
+        {columns.map((stage) => {
+          const cards = byStage(stage);
+          return (
+            <div className="kanban-col" key={stage}>
+              <div className="kanban-col-head">
+                <div className="kanban-col-title"><StageLabel stage={stage} churned={stage === "Churned"} /></div>
+                <span className="kanban-col-count">{cards.length}</span>
+              </div>
+              <div className="kanban-cards">
+                {cards.length === 0 && <div className="kanban-empty-col">None</div>}
+                {cards.map((c) => {
+                  const dur = daysSince(c.stageEnteredAt);
+                  const stuck = dur !== null && dur > STUCK_STAGE_DAYS && MOVING_STAGES.includes(c.stage) && !c.churned;
+                  const issues = c.issues.filter((i) => !i.resolved).length;
+                  const late = !c.churned && c.nextActionDate && daysFromToday(c.nextActionDate) < 0;
+                  return (
+                    <button type="button" className="kanban-card" key={c.id} onClick={() => onSelect(c.id)}>
+                      <div className="kanban-card-name">
+                        {c.priority === "High" && <span className="priority-dot" style={{ background: PRIORITY_COLORS.High }} title="High priority" />}
+                        <span>{clientName(c)}</span>
+                      </div>
+                      {c.departmentName && <div className="kanban-card-dept">{c.departmentName}</div>}
+                      <div className="kanban-card-meta">
+                        {dur !== null && <span className={stuck ? "stuck-flag" : ""}>{dur} day{dur === 1 ? "" : "s"}</span>}
+                        {late && <span className="overdue-flag">Overdue</span>}
+                        {issues > 0 && <span className="overdue-flag">{issues} issue{issues === 1 ? "" : "s"}</span>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

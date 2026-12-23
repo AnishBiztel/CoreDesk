@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Download, Search } from "../lib/icons";
-import { daysSince, isOverdue, toCSV, downloadBlob } from "../lib/helpers";
+import { daysSince, toCSV, downloadBlob } from "../lib/helpers";
+import StageLabel from "./ui/StageLabel";
+import DueDate from "./ui/DueDate";
 import { STAGES } from "../lib/constants";
 import { useListMotion, rowMotionClass } from "../lib/motion";
 
@@ -83,10 +85,6 @@ export default function ClientsList({ filtered, allClients, products = [], onSel
 
   return (
     <div className="main-inner">
-      <nav className="breadcrumb" aria-label="Breadcrumb">
-        <span>Home</span> <span className="breadcrumb-sep">/</span> <span className="breadcrumb-current">Clients</span>
-      </nav>
-
       <div className="page-header">
         <div>
           <h1 className="page-title">Clients</h1>
@@ -101,7 +99,7 @@ export default function ClientsList({ filtered, allClients, products = [], onSel
       <div className="list-toolbar">
         <div className="list-toolbar-search">
           <Search size={14} color="var(--muted-2)" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clients" aria-label="Search clients" />
         </div>
         <div className="list-toolbar-chips">
           {["All", ...STAGES, "Churned"].map((s) => (
@@ -120,7 +118,8 @@ export default function ClientsList({ filtered, allClients, products = [], onSel
               <th onClick={() => toggleSort("stage")}>Stage</th>
               <th onClick={() => toggleSort("priority")}>Priority</th>
               <th onClick={() => toggleSort("daysInStage")}>Days in stage</th>
-              <th onClick={() => toggleSort("nextActionDate")}>Next action / due</th>
+              <th>Next action</th>
+              <th onClick={() => toggleSort("nextActionDate")}>Due</th>
               <th>Open issues</th>
             </tr>
           </thead>
@@ -129,7 +128,7 @@ export default function ClientsList({ filtered, allClients, products = [], onSel
               const dur = stageDuration(c);
               return (
                 <tr key={key} className={rowMotionClass(motion).trim() || undefined} onClick={() => motion !== "leaving" && onSelect(c.id)}>
-                  <td style={{ fontWeight: 600 }}>{c.name || "Untitled client"}</td>
+                  <td className="cell-name">{c.name || "Untitled client"}</td>
                   <td style={{ color: "var(--muted)" }}>{c.departmentName || "—"}</td>
                   {products.length > 0 && (
                     <td>
@@ -141,31 +140,18 @@ export default function ClientsList({ filtered, allClients, products = [], onSel
                       ) : <span style={{ color: "var(--muted-2)" }}>—</span>}
                     </td>
                   )}
-                  <td>
-                    <span className="stage-pill" data-stage={c.churned ? "Churned" : c.stage}>
-                      {c.churned ? "Churned" : c.stage}
-                    </span>
-                  </td>
+                  <td><StageLabel stage={c.stage} churned={c.churned} /></td>
                   <td>{c.priority}</td>
-                  <td>{dur !== null ? dur + "d" : "—"}</td>
-                  <td>
-                    {c.nextAction || <span style={{ color: "var(--muted-2)" }}>—</span>}
-                    {c.nextActionDate && (
-                      <span
-                        className={"badge " + (isOverdue(c.nextActionDate) ? "badge-red" : "badge-muted")}
-                        style={{ marginLeft: 8, fontFamily: "var(--font)" }}
-                      >
-                        {c.nextActionDate}
-                      </span>
-                    )}
-                  </td>
-                  <td>{c.issues.filter((i) => !i.resolved).length}</td>
+                  <td className="num">{dur !== null ? `${dur} day${dur === 1 ? "" : "s"}` : "—"}</td>
+                  <td>{c.nextAction || <span style={{ color: "var(--muted-2)" }}>—</span>}</td>
+                  <td>{c.nextActionDate ? <DueDate date={c.nextActionDate} /> : <span style={{ color: "var(--muted-2)" }}>—</span>}</td>
+                  <td className="num">{(() => { const n = c.issues.filter((i) => !i.resolved).length; return n ? <span className="cell-alert">{n}</span> : <span style={{ color: "var(--muted-2)" }}>—</span>; })()}</td>
                 </tr>
               );
             })}
             {sortedRows().length === 0 && (
               <tr>
-                <td colSpan={products.length > 0 ? 8 : 7} className="no-items">No clients match.</td>
+                <td colSpan={products.length > 0 ? 9 : 8} className="no-items">No clients match.</td>
               </tr>
             )}
           </tbody>
@@ -181,24 +167,18 @@ export default function ClientsList({ filtered, allClients, products = [], onSel
             <button key={c.id} type="button" className="client-row-card" onClick={() => onSelect(c.id)}>
               <div className="client-row-card-top">
                 <div className="client-row-card-name">{c.name || "Untitled client"}</div>
-                <span className="stage-pill" data-stage={c.churned ? "Churned" : c.stage}>
-                  {c.churned ? "Churned" : c.stage}
-                </span>
+                <StageLabel stage={c.stage} churned={c.churned} />
               </div>
               {c.departmentName && <div className="client-row-card-dept">{c.departmentName}</div>}
               <div className="client-row-card-meta">
                 <span>{c.priority} priority</span>
-                {dur !== null && <span>{dur}d in stage</span>}
+                {dur !== null && <span>{dur} day{dur === 1 ? "" : "s"} in stage</span>}
                 {openIssues > 0 && <span>{openIssues} open issue{openIssues === 1 ? "" : "s"}</span>}
               </div>
               {c.nextAction && (
                 <div className="client-row-card-next">
                   <span>{c.nextAction}</span>
-                  {c.nextActionDate && (
-                    <span className={"badge " + (isOverdue(c.nextActionDate) ? "badge-red" : "badge-muted")} style={{ fontFamily: "var(--font)" }}>
-                      {c.nextActionDate}
-                    </span>
-                  )}
+                  <DueDate date={c.nextActionDate} />
                 </div>
               )}
             </button>

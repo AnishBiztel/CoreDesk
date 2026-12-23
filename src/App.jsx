@@ -11,9 +11,7 @@ import { SkeletonLine } from "./components/Skeleton";
 import { ThemeProvider } from "./lib/ThemeContext";
 import { FontProvider } from "./lib/FontContext";
 import { AccentProvider } from "./lib/AccentContext";
-import "./styles.css";
-import "./motion.css";
-import "./accent.css";
+import "./styles/index.js";
 import TooltipLayer from "./components/TooltipLayer";
 
 function AppInner() {

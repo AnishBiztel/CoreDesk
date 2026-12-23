@@ -35,7 +35,7 @@ export default function AddDepartmentModal({ companyName, products = [], default
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
         <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 16px" }}>
-          This creates a new, independent entry — its own stage, GTD checklist and issues — grouped under {displayName} in the sidebar.
+          This creates a new, independent entry — its own stage, deployment checklist and issues — grouped under {displayName} in the sidebar.
         </p>
 
         <div className="cal-form">

@@ -4,7 +4,7 @@ import { NavAssistant, NavOverview, NavClients, NavSupport, NavRoadmap, NavSched
 import { initials } from "../lib/helpers";
 
 const TABS = [
-  { key: "overview", label: "Overview", icon: NavOverview },
+  { key: "overview", label: "Today", icon: NavOverview },
   { key: "assistant", label: "Assistant", icon: NavAssistant },
   { key: "clients", label: "Clients", icon: NavClients },
   { key: "support", label: "Live Support", icon: NavSupport },
@@ -44,7 +44,7 @@ export default function TopNav({
         ) : null}
 
         <button className="btn btn-sm btn-primary navrail-new-btn" onClick={onNewClient}>
-          <Plus size={13} /> New
+          <Plus size={13} /> New client
         </button>
 
         {products.length > 0 && (

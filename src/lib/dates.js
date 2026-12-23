@@ -79,3 +79,44 @@ export function rangeLabel(view, anchor) {
   if (s.getFullYear() === e.getFullYear()) return `${s.getDate()} ${MONTHS_SHORT[s.getMonth()]} – ${e.getDate()} ${MONTHS_SHORT[e.getMonth()]} ${e.getFullYear()}`;
   return `${s.getDate()} ${MONTHS_SHORT[s.getMonth()]} ${s.getFullYear()} – ${e.getDate()} ${MONTHS_SHORT[e.getMonth()]} ${e.getFullYear()}`;
 }
+
+// ---------- Friendly dates, used everywhere a due date or day is shown ----------
+
+function startOfDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+// Whole days from today to the date (negative = in the past). Null if no date.
+export function daysFromToday(dateStr, today = new Date()) {
+  if (!dateStr) return null;
+  return Math.round((parseISODate(dateStr) - startOfDay(today)) / 86400000);
+}
+
+// "Today", "Tomorrow", "Yesterday", "Thu 24 Dec" (within a week), "24 Dec", or "24 Dec 2027".
+export function friendlyDate(dateStr, today = new Date()) {
+  const diff = daysFromToday(dateStr, today);
+  if (diff === null) return "";
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  if (diff === -1) return "Yesterday";
+  const d = parseISODate(dateStr);
+  if (Math.abs(diff) < 7) return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const opts = d.getFullYear() === today.getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" };
+  return d.toLocaleDateString("en-GB", opts);
+}
+
+// "overdue" | "today" | "soon" (next 7 days) | "later" | null
+export function dueStatus(dateStr, today = new Date()) {
+  const diff = daysFromToday(dateStr, today);
+  if (diff === null) return null;
+  if (diff < 0) return "overdue";
+  if (diff === 0) return "today";
+  if (diff <= 7) return "soon";
+  return "later";
+}
+
+// "2 days overdue", "1 day overdue"
+export function overdueText(dateStr, today = new Date()) {
+  const n = -daysFromToday(dateStr, today);
+  return `${n} day${n === 1 ? "" : "s"} overdue`;
+}

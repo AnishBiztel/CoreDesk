@@ -1,0 +1,69 @@
+/* Shared building blocks used across pages: stage labels and due dates.
+   Change them here and every page follows. */
+
+/* Stage: a small dot plus plain text (no filled colour blocks). */
+.stage-pill {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  font: inherit; font-size: 12.5px; font-weight: 400; line-height: 1.2; color: var(--ink); white-space: nowrap;
+}
+.stage-pill::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  background: var(--stage, var(--muted-2));
+}
+.stage-pill[data-stage="Lead"] { --stage: #8B8FA3; }
+.stage-pill[data-stage="Discovery"] { --stage: #7C6FE0; }
+.stage-pill[data-stage="POC"] { --stage: #D69E2E; }
+.stage-pill[data-stage="Contract"] { --stage: #3E7C8C; }
+.stage-pill[data-stage="Deployed"] { --stage: #2F9E6E; }
+.stage-pill[data-stage="Live Support"] { --stage: #38BDF8; }
+.stage-pill[data-stage="Churned"] { --stage: #D6544A; color: var(--muted); }
+
+/* Due dates in words. Only overdue gets colour. */
+.due { font-size: inherit; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.due[data-due="today"] { color: var(--ink); font-weight: 500; }
+.due[data-due="overdue"] { color: var(--red); font-weight: 500; }
+
+/* Numbers that should line up (days, counts, times) without switching to a typewriter font. */
+.num { font-variant-numeric: tabular-nums; }
+
+/* Menu icons: grey, accent only on the page you're on. */
+.navrail-item .cd-icon, .mobile-tab .cd-icon { color: var(--muted-2); transition: color var(--duration-quick) var(--ease-standard); }
+.navrail-item:hover .cd-icon { color: var(--ink); }
+.navrail-item.active .cd-icon, .mobile-tab.active .cd-icon { color: var(--accent); }
+
+/* Table text: names a little stronger than the rest, problems in red. Nothing else bold. */
+.data-table td { font-weight: 400; }
+.data-table td.cell-name { font-weight: 500; color: var(--ink); }
+.cell-alert { color: var(--red); font-weight: 600; }
+
+/* Status dropdowns (roadmap ideas, hardware): plain box with a small coloured dot, not a filled colour block. */
+select.input.status-pill-select {
+  width: auto; min-width: 124px; padding: 5px 8px 5px 24px; cursor: pointer; box-shadow: none;
+  font-family: var(--font); font-size: 12.5px; font-weight: 400; color: var(--ink);
+  background-color: transparent; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background-image: radial-gradient(circle, var(--status, var(--muted-2)) 0 3.5px, transparent 4px);
+  background-repeat: no-repeat; background-position: 8px 50%; background-size: 10px 10px;
+}
+
+/* Hardware / BOM: reads like a table; a cell turns into an edit box when you point at it or click it. */
+.bom-table td { vertical-align: middle; }
+.bom-table .input:not(.status-pill-select) { border-color: transparent; background: transparent; box-shadow: none; }
+.bom-table tr:hover .input:not(.status-pill-select) { border-color: var(--line); }
+.bom-table .input:focus, .bom-table .input:focus-visible { border-color: var(--accent); background: var(--panel); }
+.bom-table input.input { width: 100%; min-width: 0; text-overflow: ellipsis; }
+
+
+/* Type weights: bold for titles and key numbers only; values and labels in regular weight. */
+.dp-prop-value, .dp-prop-select, .dp-prop-input { font-weight: 400; }
+.rec-next .dp-plain-input { font-weight: 500; }
+.badge { font-weight: 500; }
+.pipeline-title, .section-title { font-weight: 600; }
+.view-toggle button { font-weight: 500; }
+.kanban-col-title { font-weight: 500; }
+.kanban-card-name { font-weight: 500; }
+
+/* Client panel tabs: words only, so all tabs fit without scrolling. */
+.dp-tab .cd-icon { display: none; }
+.dp-tab { margin-right: 22px; }
+
+.bom-table input.input.bom-price { width: 110px; text-align: right; }

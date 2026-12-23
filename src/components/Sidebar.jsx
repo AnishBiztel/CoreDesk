@@ -112,7 +112,7 @@ export default function Sidebar({
                   </div>
                 )}
                 <div className="client-item-sub">
-                  <span>{timeAgo(c.updatedAt)} · GTD {gtdDone}/{gtdTotal}</span>
+                  <span>{timeAgo(c.updatedAt)} · Deployment {gtdDone}/{gtdTotal}</span>
                   {stuck && <span className="stuck-flag">stuck</span>}
                   {isOverdue(c.nextActionDate) && !c.churned && <span className="overdue-flag">overdue</span>}
                 </div>

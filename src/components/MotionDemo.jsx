@@ -1,6 +1,5 @@
 import { useState } from "react";
-import "../styles.css";
-import "../motion.css";
+import "../styles/index.js";
 import "./MotionDemo.css";
 import { ThemeProvider } from "../lib/ThemeContext";
 import { FontProvider } from "../lib/FontContext";

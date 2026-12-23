@@ -21,7 +21,8 @@ export default function FeatureCard({ item, onUpdate, onDelete, defaultOpen }) {
         <div className="spec-card-head-right">
           <select
             className="input status-pill-select"
-            style={{ background: FEATURE_STATUS_COLORS[item.status] }}
+            style={{ "--status": FEATURE_STATUS_COLORS[item.status] }}
+            aria-label="Status"
             value={item.status}
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => onUpdate(item.id, { status: e.target.value })}

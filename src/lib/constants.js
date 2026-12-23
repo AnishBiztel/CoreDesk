@@ -5,14 +5,15 @@ export const SPEC_STATUSES = ["Draft", "Reviewed with Eng", "Approved", "In Prog
 export const SUPPORT_STAGES = ["Deployed", "Live Support"];
 export const PRIORITIES = ["Low", "Medium", "High"];
 
+// One stage palette for the whole app (dots, calendar, board). Keep in step with styles/ui.css.
 export const STAGE_COLORS = {
-  Lead: "#6366F1",
-  Discovery: "#06B6D4",
-  POC: "#0284C7",
-  Contract: "#2563EB",
-  Deployed: "#0D9488",
-  "Live Support": "#059669",
-  Churned: "#DC2626",
+  Lead: "#8B8FA3",
+  Discovery: "#7C6FE0",
+  POC: "#D69E2E",
+  Contract: "#3E7C8C",
+  Deployed: "#2F9E6E",
+  "Live Support": "#38BDF8",
+  Churned: "#D6544A",
 };
 export const SPEC_COLORS = {
   Draft: "#8B8FA3",

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { friendlyDate } from "../lib/dates";
 import {
   Plus, ChevronRight, Trash2, Check, Download, X, Calendar,
   LayoutGrid, ClipboardTaskList, FileText, TaskList, LifeBuoy, Attach, History,
@@ -174,7 +175,7 @@ export default function ClientDetail({
 
   const primaryAction = c.churned
     ? { label: "Restore client", onClick: () => updateClient(c.id, { churned: false }) }
-    : { label: "Add project", onClick: () => onAddDepartment?.(c.companyId, c.name, c.productId) };
+    : { label: "Add department", onClick: () => onAddDepartment?.(c.companyId, c.name, c.productId) };
 
   const overflowItems = c.churned
     ? [
@@ -241,23 +242,6 @@ export default function ClientDetail({
           </div>
         )}
 
-        <div className={"rec-highlights" + (products.length ? " has-product" : "")}>
-          {products.length > 0 && (
-            <div>
-              <span>Product</span>
-              <b className="rec-product">
-                <i className="product-dot" style={{ background: productOf?.color || "var(--muted-2)" }} />
-                {productOf?.name || "No product"}
-              </b>
-            </div>
-          )}
-          <div><span>Stage</span><b>{c.churned ? "Churned" : c.stage}</b></div>
-          <div><span>Priority</span><b>{c.priority || "Medium"}</b></div>
-          <div><span>Account ID</span><b>{c.accountCode || "—"}</b></div>
-          <div><span>Contact</span><b>{c.contact || "—"}</b></div>
-          <div><span>Last contact</span><b>{c.lastContact ? fmtDate(c.lastContact) : "—"}</b></div>
-        </div>
-
         <StageTrack
           key={c.id}
           stages={STAGES}
@@ -270,14 +254,14 @@ export default function ClientDetail({
             <div className="dp-tabs tab-track" ref={tabsRef}>
               <button className={"dp-tab" + (tab === "overview" ? " active" : "")} onClick={() => setTab("overview")}><LayoutGrid size={16} />Overview</button>
               <button className={"dp-tab" + (tab === "gathering" ? " active" : "")} onClick={() => setTab("gathering")}>
-                <ClipboardTaskList size={16} />Gathering{gatheringItems.length > 0 ? ` ${gatheringAnswered}/${gatheringItems.length}` : ""}
+                <ClipboardTaskList size={16} />Requirements{gatheringItems.length > 0 ? ` ${gatheringAnswered}/${gatheringItems.length}` : ""}
               </button>
               <button className={"dp-tab" + (tab === "specs" ? " active" : "")} onClick={() => setTab("specs")}>
                 <FileText size={16} />Specs{c.specs.length > 0 ? ` ${c.specs.length}` : ""}
               </button>
               <button className={"dp-tab" + (tab === "solution" ? " active" : "")} onClick={() => setTab("solution")}><Cpu size={16} />Solution</button>
               <button className={"dp-tab" + (tab === "gtd" ? " active" : "")} onClick={() => setTab("gtd")}>
-                <TaskList size={16} />GTD{gtdSteps.length > 0 ? ` ${gtdDone}/${gtdSteps.length}` : ""}
+                <TaskList size={16} />Deployment{gtdSteps.length > 0 ? ` ${gtdDone}/${gtdSteps.length}` : ""}
               </button>
               {isLiveSupport && (
                 <button className={"dp-tab" + (tab === "support" ? " active" : "")} onClick={() => setTab("support")}><LifeBuoy size={16} />Live Support</button>
@@ -310,7 +294,7 @@ export default function ClientDetail({
                 <div className="dp-next-action-due">
                   {overdueNextAction && <span className="dp-overdue-text">Overdue</span>}
                   <button type="button" className="dp-inline-date" onClick={() => openPicker(nextActionDateRef)}>
-                    Due {c.nextActionDate ? fmtDate(c.nextActionDate) : "—"}
+                    {c.nextActionDate ? `Due ${friendlyDate(c.nextActionDate).replace(/^(Today|Tomorrow|Yesterday)$/, (w) => w.toLowerCase())}` : "Set a due date"}
                     <input
                       ref={nextActionDateRef}
                       type="date"
@@ -625,7 +609,7 @@ export default function ClientDetail({
                   const pct = steps.length ? Math.round((gtdDone / steps.length) * 100) : 0;
                   return (
                     <>
-                      <div className="section-title">Go-To-Deployment — end-to-end rollout checklist</div>
+                      <div className="section-title">Deployment checklist — every step from site survey to handover</div>
                       <div className="gtd-progress-wrap">
                         <div className="gtd-progress-bar"><div className="gtd-progress-fill" style={{ transform: `scaleX(${pct / 100})` }} /></div>
                         <div className="gtd-progress-label">{gtdDone} of {steps.length} steps complete ({pct}%)</div>

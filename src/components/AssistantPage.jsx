@@ -17,18 +17,42 @@ import AssistantDashboard from "./AssistantDashboard";
 import { SpecView, CalcTable, specToMarkdown } from "./SolutionSpec";
 import { ArchitectureView, DiagramDownloads, archToMarkdown } from "./ArchitectureView";
 
-const SUGGESTIONS = [
-  "Build a dashboard of client activity and updates for the last 30 days.",
-  "Write the problem spec for Ather, with camera and lens numbers.",
-  "Design the system architecture for Ather from its locked spec.",
+// Starting points built from the team's own clients, so every name means something.
+const GENERAL_SUGGESTIONS = [
   "Camera for a 300 × 200 mm part, 0.2 mm scratches, line at 15 m/min?",
-  "What has Ather said about lighting? Quote every mention.",
-  "Which clients haven't been contacted in 30 days? Draft check-in emails for each.",
-  "Summarise where we are with Stellantis and suggest next steps.",
-  "Write a PRD for Ather based on everything in CoreDesk.",
-  "Ask our camera vendor for a quote on 4 more units.",
+  "Build a dashboard of client activity and updates for the last 30 days.",
   "Which clients have overdue next actions?",
 ];
+const ACTIVE_STAGES = ["Discovery", "POC", "Contract"];
+const PRIORITY_RANK = { High: 0, Medium: 1, Low: 2 };
+
+function clientLabel(c) {
+  return c.departmentName ? `${c.name} (${c.departmentName})` : c.name;
+}
+
+export function buildSuggestions(clients, today = new Date()) {
+  const active = (clients || []).filter((c) => !c.churned && c.name);
+  if (!active.length) return GENERAL_SUGGESTIONS;
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const out = [];
+  const overdue = active.filter((c) => c.nextActionDate && new Date(c.nextActionDate + "T00:00:00") < start);
+  if (overdue.length) {
+    out.push(overdue.length === 1
+      ? `${clientLabel(overdue[0])}'s next action is overdue. Draft a follow-up email.`
+      : `List the ${overdue.length} overdue next actions and draft a follow-up for each.`);
+  }
+  const focus = active
+    .filter((c) => ACTIVE_STAGES.includes(c.stage))
+    .sort((a, b) => (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  if (focus[0]) out.push(`Summarise where we are with ${clientLabel(focus[0])} and suggest next steps.`);
+  const needsSpec = focus.find((c) => c !== focus[0] && !(c.specs || []).length) || focus.find((c) => !(c.specs || []).length);
+  if (needsSpec) out.push(`Write the problem spec for ${clientLabel(needsSpec)}, with camera and lens numbers.`);
+  const monthAgo = start.getTime() - 30 * 86400000;
+  const quiet = active.filter((c) => !c.lastContact || new Date(c.lastContact).getTime() < monthAgo);
+  if (quiet.length) out.push(`Which clients haven't been contacted in 30 days? Draft check-in emails for each.`);
+  for (const g of GENERAL_SUGGESTIONS) if (out.length < 4 && !out.includes(g)) out.push(g);
+  return out.slice(0, 4);
+}
 
 const FIELD_LABELS = {
   next_action: "Next action", next_action_date: "Next action due", last_contact: "Last contact",
@@ -147,6 +171,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
   const saveTimer = useRef(null);
   const loadedRef = useRef(null); // the messages of a chat just opened: no need to save them back
   const clientsById = useMemo(() => Object.fromEntries((clients || []).map((c) => [c.id, c])), [clients]);
+  const suggestions = useMemo(() => buildSuggestions(clients), [clients]);
 
   useEffect(() => {
     try { localStorage.setItem(storageKey(userEmail), JSON.stringify(messages.slice(-40))); } catch { /* storage full or blocked */ }
@@ -517,9 +542,9 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
           <div className="as-empty">
             <div className="as-empty-title">Hi {firstName(userEmail)}, what should we work on?</div>
             <div className="as-suggestions">
-              {SUGGESTIONS.map((s) => (
+              {suggestions.map((s) => (
                 <button key={s} type="button" className="as-suggestion" onClick={() => send(s)}>
-                  <Sparkle size={14} /> {s}
+                  {s}
                 </button>
               ))}
             </div>
@@ -624,7 +649,7 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
           rows={1}
           value={input}
           aria-label="Message the assistant"
-          placeholder={attach ? "What should I do with this file? (Enter = summarise)" : undefined}
+          placeholder={attach ? "What should I do with this file? (Enter = summarise)" : "Ask about a client, or tell me what to draft…"}
           onChange={(e) => setInput(e.target.value)}
           onPaste={(e) => { const f = e.clipboardData?.files?.[0]; if (f) { e.preventDefault(); pickFile(f); } }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}

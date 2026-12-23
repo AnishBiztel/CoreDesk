@@ -1,0 +1,218 @@
+/* Light theme: token overrides and light-only tweaks.
+   Part 7 of 16 of the main stylesheet. Files load in number order (see App.jsx); a later file can override an earlier one. */
+/* =========================================================
+   LIGHT THEME — redefines the token set; every component that
+   already uses these CSS variables adapts automatically.
+   ========================================================= */
+[data-theme="light"] {
+  --bg: #F8F9FF;
+  --panel: #FFFFFF;
+  --panel-2: #FFFFFF;
+  --panel-3: #F1F5F9;
+  --panel-4: #E5E7EB;
+  --line: #E5E7EB;
+  --line-soft: #F1F5F9;
+  --line-bright: #CBD5E1;
+  --ink: #0F172A;
+  --muted: #475569;
+  --muted-2: #6B7280;
+  --accent: #2563EB;
+  --accent-bright: #1D4ED8;
+  --accent-soft: #EFF6FF;
+  --accent-ink: #1D4ED8;
+  --amber: #D97706;
+  --amber-soft: #FEF3C7;
+  --red: #DC2626;
+  --red-soft: #FEE2E2;
+  --green: #059669;
+  --green-soft: #D1FAE5;
+  --violet: #8B5CF6;
+  --violet-soft: #F1EBFE;
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-2: 0 4px 14px rgba(15, 23, 42, 0.10);
+  --shadow-ring: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent);
+  --font: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --radius: 4px;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-lg: 6px;
+}
+[data-theme="light"] body {
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+[data-theme="light"] body {
+  background: var(--bg);
+}
+
+[data-theme="light"] .badge-muted { background: #F3F4F6; color: #374151; border-color: #D1D5DB; }
+[data-theme="light"] .badge-red { background: #FEE2E2; color: #B91C1C; border-color: #FECACA; }
+[data-theme="light"] .badge-amber { background: #FEF3C7; color: #B45309; border-color: #FDE68A; }
+[data-theme="light"] .badge-green { background: #DCFCE7; color: #15803D; border-color: #BBF7D0; }
+[data-theme="light"] .badge-accent { background: #EFF6FB; color: #0176D3; border-color: #B0D5F5; }
+
+[data-theme="light"] .auth-screen {
+  background: radial-gradient(circle at 30% 20%, #EDEAFB 0%, var(--bg) 55%);
+}
+[data-theme="light"] .navrail-logo,
+[data-theme="light"] .auth-logo {
+  box-shadow: 0 6px 16px rgba(62,111,217,0.25);
+}
+[data-theme="light"] .kanban-card:hover,
+[data-theme="light"] .spec-card:hover {
+  box-shadow: 0 4px 14px rgba(20,24,33,0.06);
+}
+
+/* ---------- Breadcrumb + KPI cards (Dashboard) ---------- */
+.breadcrumb {
+  font-size: 12.5px; color: var(--muted-2); margin-bottom: 14px;
+  display: flex; align-items: center; gap: 6px; font-family: var(--font);
+}
+.breadcrumb-sep { color: var(--muted-2); opacity: 0.6; }
+.breadcrumb-current { color: var(--muted); font-weight: 600; }
+
+.kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+.kpi-card {
+  position: relative; overflow: hidden;
+  background: var(--panel); border: 1px solid var(--line-bright); border-radius: var(--radius);
+  padding: 12px 14px 11px; box-shadow: var(--shadow-1);
+}
+.kpi-num { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); line-height: 1.1; font-family: var(--font); }
+.kpi-label { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.kpi-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+
+@media (max-width: 860px) {
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ---------- Global Top Navigation (retired — see .navrail-wide above) ---------- */
+
+/* ---------- Sidebar nav sections (Projects / Analytics & Assets) ---------- */
+.sidebar-nav-group { padding: 10px 10px 4px; }
+.sidebar-nav-group-bottom { border-top: 1px solid var(--line-soft); margin-top: 6px; padding-top: 12px; }
+.sidebar-section-head {
+  display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+  border: none; background: none; color: var(--muted); font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.06em; padding: 6px; cursor: pointer; font-family: var(--font);
+}
+.sidebar-section-head:hover { color: var(--ink); }
+.sidebar-nav-items { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; }
+.sidebar-nav-item {
+  display: flex; align-items: center; gap: 9px; padding: 7px 8px 7px 20px; border-radius: var(--radius-sm);
+  border: none; background: none; color: var(--muted); font-size: 12.5px; text-align: left; cursor: pointer;
+  font-family: var(--font); width: 100%;
+}
+.sidebar-nav-item:hover { background: var(--panel-2); color: var(--ink); }
+
+/* ---------- Sidebar footer icon row (Trash / Settings / Logout) ---------- */
+.sidebar-footer-icons { padding-top: 0; border-top: none; gap: 4px; justify-content: flex-end; }
+.sidebar-footer-icons .icon-btn { flex: 0 0 auto; justify-content: center; padding: 8px; }
+.sidebar-footer-icons .icon-btn.active { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* ---------- Right analytics rail ---------- */
+.right-rail {
+  width: 300px; flex-shrink: 0; border-left: 1px solid var(--line-bright); background: var(--bg);
+  overflow-y: auto; padding: 18px 16px;
+}
+.right-rail-section { margin-bottom: 26px; }
+.right-rail-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 12px; }
+.rail-kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rail-kpi { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; }
+.rail-kpi-num { font-size: 20px; font-weight: 800; color: var(--ink); font-family: var(--font); line-height: 1.1; }
+.rail-kpi-label { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+.rail-dist-row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 12px; }
+.rail-dist-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.rail-dist-label { width: 68px; flex-shrink: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-dist-bar { flex: 1; height: 6px; background: var(--panel-3); border-radius: 999px; overflow: hidden; }
+.rail-dist-bar-fill { height: 100%; border-radius: 999px; }
+.rail-dist-count { width: 16px; text-align: right; color: var(--muted-2); font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 11px; flex-shrink: 0; }
+.rail-checklist-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); cursor: pointer; }
+.rail-checklist-row:last-child { border-bottom: none; }
+.rail-checklist-row:hover .rail-checklist-label { color: var(--accent-ink); }
+.rail-checklist-text { min-width: 0; }
+.rail-checklist-label { font-size: 12.5px; color: var(--ink); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rail-checklist-client { font-size: 10.5px; color: var(--muted-2); margin-top: 2px; }
+
+@media (max-width: 1300px) {
+  .right-rail { display: none; }
+}
+/* On a phone there's no 3rd column being squeezed, so bring the insights
+   rail back, stacked below the main content, instead of losing it entirely. */
+@media (max-width: 640px) {
+  .right-rail {
+    display: block; width: auto; flex-shrink: 1;
+    border-left: none; border-top: 1px solid var(--line-bright);
+    padding: 16px 14px 20px;
+  }
+}
+
+/* ---------- Flat pitch-black KPI tiles — color via border/number only, never a tinted fill ---------- */
+.kpi-card, .rail-kpi { box-shadow: none; }
+.kpi-card-neutral, .rail-kpi-neutral { background: var(--panel-2); border-color: var(--line); }
+.kpi-card-accent, .rail-kpi-accent { background: var(--panel-2); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.kpi-card-accent .kpi-num, .rail-kpi-accent .rail-kpi-num { color: var(--ink); }
+.kpi-card-red, .rail-kpi-red { background: var(--panel-2); border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
+.kpi-card-red .kpi-num { color: var(--red); }
+.kpi-card-amber, .rail-kpi-amber { background: var(--panel-2); border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); }
+.kpi-card-amber .kpi-num { color: var(--amber); }
+.kpi-bar { display: none; }
+
+/* 2-column field grid for the client identity row, matching the SLDS reference */
+.meta-row-fill {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+/* SLDS-style path stepper: solid colored segments instead of dot-and-line */
+.pipeline {
+  gap: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden;
+}
+.pipeline-track { display: none; }
+.pipeline-node {
+  flex-direction: row; justify-content: center; align-items: center; gap: 6px;
+  padding: 10px 6px; background: var(--panel-2); border-right: 1px solid var(--line);
+  margin: 0; width: 100%;
+}
+.pipeline-node-wrap:last-child .pipeline-node { border-right: none; }
+.pipeline-dot { display: none; }
+.pipeline-label { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.pipeline-node:has(.pipeline-dot.done) { background: var(--green-soft); }
+.pipeline-node:has(.pipeline-dot.done) .pipeline-label { color: var(--green); }
+.pipeline-node:has(.pipeline-dot.current) { background: var(--accent); }
+.pipeline-node:has(.pipeline-dot.current) .pipeline-label { color: #fff; font-weight: 700; }
+
+/* SLDS-style SYNCED badge with a status dot */
+.sync-state:not(.error) {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: var(--green-soft); color: var(--green);
+  padding: 2px 8px; border-radius: 4px; font-weight: 600;
+  text-transform: uppercase; font-size: 10px; letter-spacing: 0.04em;
+}
+.sync-state:not(.error)::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green);
+}
+
+/* ---------- Stage badge colors: dark theme (solid, no glow) ---------- */
+
+/* Stage pills stay flat and solid in both themes — no pastel variant, consistent
+   with the flat, no-glow language used throughout the Client Detail panel. */
+
+/* ---------- Live / Synced / Churned status badges: light theme, same pastel spec ---------- */
+[data-theme="light"] .sync-state:not(.error) { background: #DCFCE7; color: #15803D; }
+[data-theme="light"] .sync-state:not(.error)::before { background: #16A34A; }
+[data-theme="light"] .sync-state.error { background: #FEE2E2; color: #B91C1C; border-color: #FECACA; }
+[data-theme="light"] .project-status-live { background: #DCFCE7; color: #15803D; border-color: #BBF7D0; }
+[data-theme="light"] .project-status-live span { background: #16A34A; }
+[data-theme="light"] .project-status-churned-badge { background: var(--panel-2); color: #B91C1C; border-color: #F3B4B4; }
+
+/* ---------- Selected client card in light theme, per spec ---------- */
+[data-theme="light"] .client-item.active {
+  border: none;
+  border-left: 4px solid #0176D3;
+  background: #F8FAFC;
+  box-shadow: none;
+}
+
+/* Brand logo (SVG carries its own tile) */
+.brand-logo { display: block; flex-shrink: 0; border-radius: 22%; }

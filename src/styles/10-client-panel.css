@@ -1,0 +1,202 @@
+/* Client panel (v2): record header, tabs, property rows.
+   Part 10 of 16 of the main stylesheet. Files load in number order (see App.jsx); a later file can override an earlier one. */
+/* =========================================================
+   CLIENT DETAIL PANEL (v2) — calm, flat, divider-based record
+   inspector. No card containers, no glow, no gradients; dividers
+   and 24px vertical rhythm do the separating. Uses the project's
+   existing --panel/--line/--ink tokens so it adapts to both themes.
+   ========================================================= */
+.dp-panel { display: flex; flex-direction: column; min-height: 100%; }
+
+.dp-sticky-header {
+  position: sticky; top: 0; z-index: 5;
+  height: 60px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 28px; background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.dp-breadcrumb { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); font-family: var(--font); }
+.dp-breadcrumb-sep { color: var(--muted-2); }
+.dp-breadcrumb-current { color: var(--ink); font-weight: 500; }
+.dp-header-actions { display: flex; align-items: center; gap: 10px; }
+
+.dp-btn-primary {
+  height: 34px; padding: 0 16px; border: none; border-radius: var(--radius-sm);
+  font-size: 13px; font-weight: 500; font-family: var(--font); cursor: pointer;
+  background: var(--ink); color: var(--bg); transition: opacity var(--duration-quick) var(--ease-standard);
+}
+.dp-btn-primary:hover { opacity: 0.85; }
+
+.dp-overflow { position: relative; }
+.dp-overflow-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; min-width: 180px; z-index: 30;
+  background: var(--panel-2); border: 1px solid var(--line-bright); border-radius: var(--radius-sm);
+  padding: 6px; box-shadow: var(--shadow-2);
+}
+.dp-overflow-item {
+  display: block; width: 100%; text-align: left; background: none; border: none;
+  padding: 9px 12px; border-radius: var(--radius-xs); font-size: 13px; font-family: var(--font);
+  color: var(--ink); cursor: pointer;
+}
+.dp-overflow-item:hover { background: var(--panel-3); }
+.dp-overflow-item.danger { color: var(--red); }
+
+.dp-body { padding: 32px 40px 72px; }
+
+.dp-title-row { display: flex; align-items: center; gap: 12px; }
+.dp-title {
+  font-size: 22px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3;
+  color: var(--ink); margin: 0; cursor: pointer; font-family: var(--font);
+}
+.dp-title:hover { color: var(--ink); opacity: 0.85; }
+.dp-title-input {
+  font-size: 22px; font-weight: 600; letter-spacing: -0.01em; font-family: var(--font);
+  color: var(--ink); background: var(--panel-2); border: 1px solid var(--line-bright);
+  border-radius: var(--radius-sm); padding: 2px 8px; outline: none;
+}
+.dp-title-input:focus { border-color: var(--muted-2); }
+.dp-title-meta { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+/* Flat solid pill — the only pill style in this panel. */
+.dp-pill {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: var(--radius-xs);
+  font-size: 12px; font-weight: 500; line-height: 1.5; background: var(--panel-3); color: var(--ink);
+  font-family: var(--font); flex-shrink: 0;
+}
+.dp-pill-danger { background: var(--red); color: #fff; }
+
+/* Salesforce-style path: solid chevron segments, one per pipeline stage. */
+.sf-path { display: flex; height: 36px; margin: 28px 0 0; }
+.sf-path-item {
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center;
+  gap: 5px; border: none; cursor: pointer; font-family: var(--font);
+  font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 0 16px 0 24px; margin-right: -14px;
+  background: var(--panel-3); color: var(--muted);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+}
+.sf-path-item:first-child { padding-left: 16px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
+.sf-path-item:last-child { margin-right: 0; }
+.sf-path-item.done { background: var(--green); color: #fff; }
+.sf-path-item.current { background: var(--accent); color: #fff; }
+.sf-path-item.upcoming { background: var(--panel-3); color: var(--muted); }
+.sf-path-item.muted { background: var(--panel-2); color: var(--muted-2); cursor: default; }
+.sf-path-check { flex-shrink: 0; }
+
+.dp-columns { display: flex; align-items: flex-start; gap: 0; margin-top: 32px; }
+.dp-col-main { flex: 1 1 auto; min-width: 0; padding-right: 40px; }
+.dp-col-side { width: 272px; flex-shrink: 0; border-left: 1px solid var(--line); padding-left: 24px; }
+
+.dp-divider { height: 1px; background: var(--line); margin: 28px 0; }
+
+.dp-section { }
+.dp-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.dp-section-label { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 12px; font-family: var(--font); }
+.dp-section-head .dp-section-label { margin-bottom: 0; }
+.dp-muted-line { font-size: 13px; color: var(--muted); }
+.dp-link { background: none; border: none; padding: 0; color: var(--accent-ink); font-size: inherit; font-family: var(--font); cursor: pointer; }
+.dp-link:hover { text-decoration: underline; }
+
+/* Next action */
+.dp-next-action-row { display: flex; align-items: center; gap: 12px; }
+.dp-checkbox {
+  width: 17px; height: 17px; border-radius: 4px; border: 1px solid var(--line-bright);
+  background: none; cursor: pointer; flex-shrink: 0; padding: 0;
+}
+.dp-checkbox:hover:not(.disabled) { border-color: var(--muted); }
+.dp-checkbox.disabled { cursor: default; opacity: 0.4; }
+.dp-plain-input {
+  flex: 1; min-width: 0; border: 1px solid transparent; background: none; outline: none;
+  font-size: 14px; color: var(--ink); font-family: var(--font); padding: 4px 6px; border-radius: var(--radius-xs);
+}
+.dp-plain-input::placeholder { color: var(--muted-2); }
+.dp-plain-input:focus { border-color: var(--line-bright); background: var(--panel-2); }
+.dp-next-action-due { flex-shrink: 0; margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.dp-inline-date { position: relative; background: none; border: none; padding: 0; color: inherit; font-size: inherit; font-family: var(--font); cursor: pointer; }
+.dp-inline-date:hover { color: var(--ink); }
+.dp-overdue-text { color: var(--red); }
+
+@media (max-width: 640px) {
+  /* Next action row's inline due-date button was getting clipped on the right. */
+  .dp-next-action-row { flex-wrap: wrap; row-gap: 6px; }
+  .dp-next-action-due { margin-left: 0; flex: 1 1 100%; justify-content: flex-end; }
+}
+
+.dp-plain-textarea {
+  width: 100%; min-height: 52px; border: 1px solid transparent; background: none; outline: none; resize: vertical;
+  font-size: 14px; color: var(--ink); font-family: var(--font); padding: 4px 6px; border-radius: var(--radius-xs);
+  line-height: 1.6;
+}
+.dp-plain-textarea::placeholder { color: var(--muted-2); }
+.dp-plain-textarea:focus { border-color: var(--line-bright); background: var(--panel-2); }
+
+/* Tabs */
+.dp-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 26px; }
+.dp-tab {
+  background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer;
+  padding: 10px 0; margin-right: 26px; font-size: 13px; font-weight: 500; color: var(--muted);
+  font-family: var(--font);
+}
+.dp-tab:hover { color: var(--ink); }
+.dp-tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* Blockers */
+.dp-issue-row { padding: 10px 0; }
+.dp-issue-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dp-issue-text { font-size: 13.5px; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+.dp-issue-row.resolved .dp-issue-text { color: var(--muted); }
+.dp-resolved-check { color: var(--green); flex-shrink: 0; }
+.dp-issue-sub { margin-top: 3px; font-size: 12px; color: var(--muted-2); }
+.dp-resolved-list { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* Recent activity */
+.dp-activity-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.dp-activity-text { font-size: 13px; color: var(--ink); }
+.dp-activity-time { font-size: 11.5px; color: var(--muted-2); white-space: nowrap; font-family: var(--font); font-variant-numeric: tabular-nums; }
+
+/* Property rows (right column) */
+.dp-prop-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; padding: 0 8px; margin: 0 -8px; border-radius: var(--radius-xs); }
+.dp-prop-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.dp-prop-label { font-size: 13px; color: var(--muted); flex-shrink: 0; font-family: var(--font); }
+.dp-prop-value {
+  font-size: 13px; font-weight: 500; color: var(--ink); text-align: right; font-family: var(--font);
+  background: none; border: none; cursor: pointer; padding: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0;
+}
+.dp-prop-value.mono { font-family: var(--mono); font-size: 12px; }
+.dp-prop-empty { color: var(--muted-2); font-weight: 400; }
+.dp-prop-value-btn { position: relative; }
+.dp-prop-input {
+  text-align: right; outline: none; flex: 1 1 auto; min-width: 0;
+}
+.dp-prop-input:focus { background: var(--panel-2); border-radius: var(--radius-xs); }
+.dp-prop-select {
+  background: none; border: none; outline: none; color: var(--ink); font-size: 13px; font-weight: 500;
+  font-family: var(--font); text-align: right; cursor: pointer; appearance: none; padding-right: 14px;
+  flex: 1 1 auto; min-width: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%236F6E6C' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right center;
+}
+.dp-prop-select:disabled { color: var(--muted-2); cursor: default; }
+.dp-prop-date-input {
+  position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; border: none; padding: 0; cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .sf-path { flex-direction: column; height: auto; gap: 2px; }
+  .sf-path-item { clip-path: none !important; margin-right: 0 !important; padding: 10px 14px; justify-content: flex-start; border-radius: var(--radius-xs); }
+  /* align-items: flex-start (set for the desktop side-by-side layout) makes
+     flex items shrink-to-fit their content on the CROSS axis — once the
+     direction flips to column that cross axis is width, so without this
+     override each column sizes to its widest child instead of the screen,
+     and the whole panel scrolls horizontally. Stretch keeps both columns
+     pinned to the full available width instead. */
+  .dp-columns { flex-direction: column; align-items: stretch; }
+  .dp-col-side { width: 100%; border-left: none; border-top: 1px solid var(--line); padding-left: 0; padding-top: 20px; margin-top: 20px; }
+  .dp-col-main { padding-right: 0; min-width: 0; }
+
+  /* The tab strip (Overview/Gathering/Specs/GTD/Files/Activity) doesn't fit
+     six tabs at phone width — scroll it horizontally like the kanban board
+     rather than letting it silently stretch the whole panel sideways. */
+  .dp-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; }
+  .dp-tab { white-space: nowrap; flex-shrink: 0; }
+}

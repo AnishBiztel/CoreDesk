@@ -1,0 +1,93 @@
+/* Page layout, pipeline board, tables.
+   Part 4 of 16 of the main stylesheet. Files load in number order (see App.jsx); a later file can override an earlier one. */
+/* ---------- Main content ---------- */
+.main { flex: 1; overflow-y: auto; background: var(--bg); }
+.main-inner { max-width: 900px; margin: 0 auto; padding: 32px 32px 60px; }
+.empty-main {
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; color: var(--muted-2); font-size: 13.5px;
+}
+
+/* Page header used on Dashboard / Trash / Settings */
+.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; flex-wrap: wrap; gap: 12px; }
+.page-title { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.page-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.page-actions { display: flex; gap: 8px; align-items: center; }
+
+/* Needs-attention panel */
+.attention-panel {
+  border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius);
+  margin-bottom: 22px; overflow: hidden;
+}
+.attention-panel-head {
+  display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700;
+  color: var(--ink); padding: 12px 18px; border-bottom: 1px solid var(--line);
+}
+.attention-panel-count {
+  font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 700; color: #fff;
+  background: #D6544A; border-radius: var(--radius-sm); padding: 1px 8px; margin-left: 2px;
+}
+[data-theme="light"] .attention-panel-count { background: #FEE2E2; color: #B91C1C; }
+.attention-list { display: flex; flex-direction: column; }
+.attention-row {
+  display: flex; align-items: center; gap: 12px; padding: 10px 18px;
+  border-bottom: 1px solid var(--line); cursor: pointer;
+}
+.attention-row:last-child { border-bottom: none; }
+.attention-row:hover { background: var(--panel-2); }
+.attention-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.attention-row-name { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.attention-row-dept { font-weight: 400; color: var(--muted); }
+.attention-row-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.attn-chip {
+  font-size: 10.5px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: var(--radius-pill); padding: 2px 8px; white-space: nowrap;
+}
+.attention-row-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.attn-action-btn {
+  display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--ink);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 5px 9px; cursor: pointer; white-space: nowrap;
+}
+.attn-action-btn:hover { background: var(--panel-3); border-color: var(--accent); color: var(--accent-ink); }
+.attn-overdue-flag {
+  font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 10.5px; font-weight: 700; color: #fff;
+  background: #D6544A; border-radius: var(--radius-sm); padding: 2px 8px; white-space: nowrap;
+}
+[data-theme="light"] .attn-overdue-flag { background: #FEE2E2; color: #B91C1C; }
+.attention-row-arrow { color: var(--muted-2); flex-shrink: 0; }
+
+/* View toggle */
+.view-toggle { display: flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.view-toggle button {
+  border: none; background: var(--panel-2); color: var(--muted); padding: 7px 12px; font-size: 12px;
+  cursor: pointer; display: flex; align-items: center; gap: 5px;
+}
+.view-toggle button.active { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* Kanban */
+.kanban { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 12px; }
+.kanban-col { flex: 0 0 250px; display: flex; flex-direction: column; }
+.kanban-col-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 10px; }
+.kanban-col-title { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.kanban-col-dot { width: 8px; height: 8px; border-radius: 50%; }
+.kanban-col-count { font-size: 12px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+.kanban-cards { display: flex; flex-direction: column; gap: 8px; min-height: 40px; }
+.kanban-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px; cursor: pointer; transition: border-color var(--duration-quick) var(--ease-standard);
+}
+.kanban-card:hover { border-color: var(--muted-2); }
+.kanban-card-name { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.kanban-card-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.kanban-empty-col { font-size: 11.5px; color: var(--muted-2); padding: 10px 4px; text-align: center; border: 1px dashed var(--line-soft); border-radius: var(--radius-sm); }
+
+/* Table view */
+.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.data-table th {
+  text-align: left; font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: normal;
+  color: var(--muted); padding: 9px 12px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap;
+}
+.data-table th:hover { color: var(--ink); }
+.data-table td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+.data-table tr:hover td { background: var(--panel-2); cursor: pointer; }

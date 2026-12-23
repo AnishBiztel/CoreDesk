@@ -155,6 +155,8 @@ export default function ProductWorkspace({ session, initialTab }) {
 
   return (
     <>
+      {/* Hardware / BOM has its own menu item, so the roadmap tabs only show on the roadmap pages. */}
+      {tab !== "hardware" && (
       <div className="main-inner" style={{ paddingBottom: 0 }}>
         <div className="tabs tab-track" ref={tabsRef}>
           <button className={"tab-btn" + (tab === "inbox" ? " active" : "")} onClick={() => setTab("inbox")}>
@@ -168,6 +170,7 @@ export default function ProductWorkspace({ session, initialTab }) {
           </button>
         </div>
       </div>
+      )}
 
       {tab === "inbox" && <FeatureInbox items={features} onAdd={addFeature} onUpdate={patchFeature} onDelete={removeFeature} />}
       {tab === "roadmap" && <RoadmapBoard items={features} onUpdate={patchFeature} onDelete={removeFeature} />}

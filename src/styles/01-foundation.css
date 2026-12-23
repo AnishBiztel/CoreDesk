@@ -1,0 +1,259 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+/* Fonts, colour tokens, buttons, inputs, cards, badges, app shell and side menu.
+   Part 1 of 16 of the main stylesheet. Files load in number order (see App.jsx); a later file can override an earlier one. */
+
+:root {
+  --bg: #000000;
+  --panel: #0A0A0A;
+  --panel-2: #111111;
+  --panel-3: #171717;
+  --panel-4: #1E1E1E;
+  --line: #1F1F1F;
+  --line-soft: #161616;
+  --line-bright: #27272A;
+  --ink: #FFFFFF;
+  --muted: #A1A1AA;
+  --muted-2: #71717A;
+  --accent: #3B82F6;
+  --accent-bright: #2563EB;
+  --accent-soft: #15294A;
+  --accent-ink: #93C5FD;
+  --amber: #F59E0B;
+  --amber-soft: #332B18;
+  --red: #EF4444;
+  --red-soft: #3A1A1A;
+  --green: #10B981;
+  --green-soft: #13261F;
+  --violet: #A684FF;
+  --violet-soft: #241C3A;
+  --radius: 4px;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-lg: 6px;
+  --radius-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --shadow-ring: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --font: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", "Consolas", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.006em;
+}
+
+/* Global focus ring — consistent across every interactive element */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-ring);
+  border-radius: var(--radius-sm);
+}
+.input:focus-visible, .input:focus,
+textarea.input:focus-visible, textarea.input:focus,
+select:focus-visible, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.mono { font-family: var(--mono); }
+
+a { color: var(--accent); text-decoration: none; }
+
+button { font-family: var(--font); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: var(--radius-sm); }
+::-webkit-scrollbar-thumb:hover { background: var(--muted-2); }
+
+input, textarea, select {
+  font-family: var(--font);
+  color-scheme: dark;
+}
+[data-theme="light"] input, [data-theme="light"] textarea, [data-theme="light"] select {
+  color-scheme: light;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--panel-3);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 13px;
+  cursor: pointer;
+  transition: background-color var(--duration-quick) var(--ease-standard), border-color var(--duration-quick) var(--ease-standard), box-shadow var(--duration-quick) var(--ease-standard);
+  white-space: nowrap;
+}
+.btn:hover { background: var(--panel-4); border-color: var(--line-bright); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.08) inset, 0 4px 14px -6px rgba(91,141,239,0.55);
+}
+.btn-primary:hover { background: var(--accent-bright); border-color: var(--accent-bright); box-shadow: 0 1px 0 rgba(255,255,255,0.1) inset, 0 6px 18px -6px rgba(91,141,239,0.7); }
+.btn-danger { color: var(--red); }
+.btn-danger:hover { background: var(--red-soft); border-color: var(--red); }
+.btn-ghost { background: none; border-color: transparent; color: var(--muted); }
+.btn-ghost:hover { background: var(--panel-2); color: var(--ink); }
+.btn-sm { padding: 5px 9px; font-size: 12px; }
+.icon-btn {
+  border: none; background: none; cursor: pointer; color: var(--muted-2);
+  padding: 5px; display: inline-flex; align-items: center; border-radius: var(--radius-sm);
+  transition: background-color var(--duration-quick) var(--ease-standard), color var(--duration-quick) var(--ease-standard);
+}
+.icon-btn:hover { color: var(--ink); background: var(--panel-3); }
+.icon-btn.danger:hover { color: var(--red); background: var(--red-soft); }
+
+/* ---------- Inputs ---------- */
+.field-label {
+  font-size: 12px; letter-spacing: 0; text-transform: none;
+  color: var(--muted); font-weight: 600; margin-bottom: 6px; display: block;
+}
+.input, textarea.input, select.input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  font-size: 13px;
+  background: var(--panel-2);
+  color: var(--ink);
+  outline: none;
+  font-family: var(--font);
+  transition: border-color var(--duration-quick) var(--ease-standard);
+}
+.input::placeholder { color: var(--muted-2); }
+.input:focus { border-color: var(--accent); }
+textarea.input { resize: vertical; min-height: 60px; line-height: 1.5; }
+/* Native popup list — without this, every select's dropdown falls back to a
+   plain white/light list even while the field itself is themed dark. */
+select.input option, select option { background: var(--panel-2); color: var(--ink); }
+
+/* ---------- Cards ---------- */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+/* ---------- Pills / badges (soft-glow style) ---------- */
+/* Flat, solid spec-status pill — same no-pastel language as the stage pills. */
+.pill {
+  font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: var(--radius-sm);
+  font-family: var(--font); letter-spacing: normal; white-space: nowrap;
+  display: inline-flex; align-items: center;
+  background: var(--pill-color, var(--muted)); color: #fff; border: none;
+}
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; padding: 2px 8px; border-radius: var(--radius-sm); border: 1px solid transparent;
+  font-family: var(--font); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap;
+}
+.badge-muted { background: #4B5563; color: #fff; }
+.badge-red { background: #D6544A; color: #fff; }
+.badge-amber { background: #D69E2E; color: #fff; }
+.badge-green { background: #2F9E6E; color: #fff; }
+.badge-accent { background: var(--accent); color: #fff; }
+/* Glowing status dot, standalone (used next to plain text where a full pill is too heavy) */
+.status-dot-glow {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--dot-color, var(--muted)); flex-shrink: 0;
+}
+
+/* ---------- App shell ---------- */
+.app-root { display: flex; height: 100vh; overflow: hidden; }
+.app-shell { display: flex; flex: 1; min-width: 0; height: 100vh; overflow: hidden; }
+
+.navrail {
+  width: 60px; flex-shrink: 0; background: var(--bg);
+  border-right: 1px solid var(--line); display: flex; flex-direction: column;
+  align-items: center; padding: 16px 0; gap: 6px;
+}
+.navrail-logo {
+  width: 34px; height: 34px; border-radius: var(--radius-sm); background: var(--accent);
+  display: flex; align-items: center; justify-content: center; color: white;
+  font-weight: 800; font-size: 14px; margin-bottom: 14px; letter-spacing: -0.02em;
+}
+.navrail-btn {
+  width: 40px; height: 40px; border-radius: var(--radius-sm); display: flex;
+  align-items: center; justify-content: center; color: var(--muted); cursor: pointer;
+  border: 1px solid transparent; background: none; position: relative;
+}
+.navrail-btn:hover { background: var(--panel-2); color: var(--ink); }
+.navrail-btn.active { background: var(--accent-soft); color: var(--accent-ink); }
+.navrail-dot {
+  position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--red); border: 2px solid var(--panel);
+}
+.navrail-spacer { flex: 1; }
+.navrail-avatar {
+  width: 32px; height: 32px; border-radius: 50%; background: var(--panel-3);
+  border: 1px solid var(--line); color: var(--ink); font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+}
+
+/* ---------- Wide left nav rail (replaces the old horizontal top nav) ---------- */
+.navrail.navrail-wide {
+  width: 212px; align-items: stretch; padding: 16px 12px; gap: 4px;
+}
+.navrail-brand { display: flex; align-items: center; gap: 9px; padding: 4px 6px 14px; flex-shrink: 0; }
+.navrail-brand-name { font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+.navrail-new-btn { width: 100%; justify-content: center; margin-bottom: 12px; }
+/* Flat, merges with the sidebar — no separate blue call-to-action box here.
+   Compound selector so it beats the generic .btn-primary rule regardless of
+   source order (including the later "Enterprise SaaS visual system" block). */
+.navrail-new-btn.btn-primary {
+  background: var(--panel-3); border: 1px solid var(--line); color: var(--ink); box-shadow: none;
+}
+.navrail-new-btn.btn-primary:hover { background: var(--panel-4); border-color: var(--line-bright); box-shadow: none; }
+.navrail-items { display: flex; flex-direction: column; gap: 1px; }
+.navrail-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px;
+  border-radius: var(--radius-sm); border: 1px solid transparent; background: none;
+  color: var(--muted); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer;
+  font-family: var(--font); transition: background-color var(--duration-quick) var(--ease-standard), color var(--duration-quick) var(--ease-standard), border-color var(--duration-quick) var(--ease-standard); white-space: nowrap;
+}
+.navrail-item:hover { background: var(--panel-2); color: var(--ink); }
+.navrail-item.active { background: var(--panel-3); border-color: transparent; color: var(--ink); font-weight: 600; }
+.navrail-footer {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 8px;
+  border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--panel-2);
+  cursor: pointer; font-family: var(--font); flex-shrink: 0;
+}
+.navrail-footer:hover { border-color: var(--line-bright); }
+.navrail-footer-email {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11.5px; color: var(--muted); text-align: left;
+}
+.navrail-footer svg { color: var(--muted-2); flex-shrink: 0; }
+.navrail-footer-avatar {
+  width: 26px; height: 26px; border-radius: 50%; background: var(--panel-3);
+  border: 1px solid var(--line); color: var(--ink); font-size: 10.5px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.navrail-sync { margin: -6px 0 12px 6px; }
+.navrail-utility {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 2px; margin-bottom: 8px; flex-shrink: 0;
+}
+.navrail-utility .icon-btn.active { background: var(--accent-soft); color: var(--accent-ink); }

@@ -303,19 +303,14 @@ export function ColorIcon({ name, size = 20, className, style, alt = "" }) {
   );
 }
 
-// Navigation icons — keep the `size` prop API so TopNav can use them like the rest.
-const navIcon = (name, displayName) => {
-  const C = ({ size = 20, ...rest }) => <ColorIcon name={name} size={size} {...rest} />;
-  C.displayName = displayName;
-  return C;
-};
-export const NavOverview = navIcon("home", "NavOverview");
-export const NavClients = navIcon("building_multiple", "NavClients");
-export const NavSupport = navIcon("headset", "NavSupport");
-export const NavRoadmap = navIcon("board", "NavRoadmap");
-export const NavSchedule = navIcon("calendar", "NavSchedule");
-export const NavHardware = navIcon("toolbox", "NavHardware");
-export const NavAssistant = navIcon("bot", "NavAssistant");
+// Navigation icons: single-colour, so the menu stays calm. The selected item takes the accent colour (styles/ui.css).
+export const NavOverview = makeIcon("task_list_square_ltr", "NavOverview");
+export const NavClients = makeIcon("building", "NavClients");
+export const NavSupport = makeIcon("headset", "NavSupport");
+export const NavRoadmap = makeIcon("map", "NavRoadmap");
+export const NavSchedule = makeIcon("calendar", "NavSchedule");
+export const NavHardware = makeIcon("box", "NavHardware");
+export const NavAssistant = makeIcon("chat", "NavAssistant");
 
 // Activity log: one color icon per event type.
 const ACTIVITY_ICONS = {

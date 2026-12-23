@@ -460,10 +460,6 @@ export default function SchedulePanel({ clients, session, onOpenClient }) {
 
   return (
     <div className="main-inner cal-page">
-      <nav className="breadcrumb" aria-label="Breadcrumb">
-        <span>Home</span> <span className="breadcrumb-sep">/</span> <span className="breadcrumb-current">Schedule</span>
-      </nav>
-
       <div className="page-header">
         <h1 className="page-title">Schedule</h1>
         <div className="page-actions">

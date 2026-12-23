@@ -245,12 +245,14 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
       <div className="ls-add">
         {pageMode && (
           <select className="input ls-add-client" value={newClientId} onChange={(e) => setNewClientId(e.target.value)}>
-            <option value="">Client…</option>
+            <option value="">Choose client…</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{clientLabel(c)}</option>)}
           </select>
         )}
         <input
           className="input ls-add-title"
+          placeholder="Log what happened, e.g. Camera 2 restarted and re-calibrated"
+          aria-label="Support action"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") addAction(); }}
@@ -273,7 +275,7 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
           {clients.map((c) => (
             <button key={c.id} className={"chip" + (clientFilter === c.id ? " active" : "")} onClick={() => setClientFilter(c.id)}>
               {clientLabel(c)}
-              <span className={"ls-chip-count" + (openByClient[c.id] ? " has-open" : "")}>{openByClient[c.id] || 0}</span>
+              {openByClient[c.id] ? <span className="ls-chip-count has-open">{openByClient[c.id]}</span> : null}
             </button>
           ))}
         </div>
@@ -281,7 +283,7 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
       <div className="list-toolbar-chips ls-chips">
         {statusChips.map((s) => (
           <button key={s} className={"chip" + (statusFilter === s ? " active" : "")} onClick={() => setStatusFilter(s)}>
-            {s === "Active" ? "Not resolved" : s} <span className="ls-chip-count">{counts[s] || 0}</span>
+            {s === "Active" ? "Not resolved" : s} {counts[s] ? <span className="ls-chip-count">{counts[s]}</span> : null}
           </button>
         ))}
       </div>
