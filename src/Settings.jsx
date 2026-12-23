@@ -12,6 +12,7 @@ import ThemeToggle from "./components/ThemeToggle";
 import { useTheme } from "./lib/ThemeContext";
 import FontToggle from "./components/FontToggle";
 import { useFont } from "./lib/FontContext";
+import AccentPicker from "./components/AccentPicker";
 
 export default function Settings({ session, profile, onBack, embedded = false }) {
   const { theme } = useTheme();
@@ -114,7 +115,7 @@ export default function Settings({ session, profile, onBack, embedded = false })
 
         <div className="settings-grid">
 
-        <div className="card settings-card">
+        <div className="card settings-card settings-span">
           <div className="settings-section-title">Appearance</div>
           <div className="appearance-row">
             <div>
@@ -130,6 +131,7 @@ export default function Settings({ session, profile, onBack, embedded = false })
             </div>
             <FontToggle />
           </div>
+          <AccentPicker isAdmin={isAdmin} />
         </div>
 
         <div className="card settings-card">
