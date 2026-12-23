@@ -89,6 +89,10 @@ select.input.status-pill-select {
 .bs-status.is-bad { color: var(--red); }
 .bs-conflict { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 12.5px; }
 .bs-grid { position: relative; height: calc(100vh - 290px); min-height: 440px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; background: #fff; color: #000; }
+/* Dark mode: the sheet library only draws in light colours, so the whole sheet is shown inverted
+   (like Excel's dark mode). Colours keep their hue; the saved and downloaded file keeps the real ones. */
+[data-theme="dark"] .bs-grid { background: #0f0f0f; }
+[data-theme="dark"] .bs-grid > * { filter: invert(1) hue-rotate(180deg) contrast(0.88); }
 .bs-empty { padding: 28px 4px; }
 .bs-empty-title { font-weight: 500; margin-bottom: 4px; }
 .bs-empty-sub { font-size: 12.5px; color: var(--muted); max-width: 560px; }
