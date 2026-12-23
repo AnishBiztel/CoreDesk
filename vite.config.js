@@ -1,8 +1,23 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = { ...loadEnv(mode, process.cwd(), "VITE_"), ...process.env };
+  // Which build this is, shown on the "couldn't start" screen so a stale copy is easy to spot.
+  const buildInfo = {
+    time: new Date().toISOString(),
+    env: process.env.VERCEL_ENV || mode,
+    branch: process.env.VERCEL_GIT_COMMIT_REF || "",
+    commit: (process.env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 7),
+  };
+  const missing = ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"].filter((k) => !env[k]);
+  if (missing.length && mode === "production") {
+    console.warn(`\n[CoreDesk] Building without ${missing.join(" and ")} (${buildInfo.env}). The app will show a setup message instead of starting.\n`);
+  }
+
+  return {
+  define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
   plugins: [
     react(),
     VitePWA({
@@ -43,4 +58,5 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
+  };
 });
