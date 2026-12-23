@@ -87,9 +87,6 @@ export default function ChatSidebar({
         <input value={search} onChange={(e) => onSearch(e.target.value)} placeholder="Search chats" aria-label="Search chats" />
       </div>
 
-      {error?.code === "no_table" && (
-        <div className="cs-note">Chats stay in this browser until <span className="mono">supabase-chats.sql</span> is run in Supabase.</div>
-      )}
       {error && error.code !== "no_table" && <div className="cs-note">Couldn't load chats: {error.message}</div>}
 
       <div className="cs-list">

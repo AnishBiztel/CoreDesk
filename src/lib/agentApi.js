@@ -174,7 +174,7 @@ export async function lockSolutionSection({ clientId, section, data, calc, note 
   if (error) {
     const missing = /solution_sections|relation|schema cache/i.test(error.message || "");
     throw Object.assign(new Error(missing
-      ? "The Solution file table isn't set up yet. Run supabase-solution.sql in Supabase → SQL Editor."
+      ? "The Solution file isn't set up yet."
       : error.message), { code: missing ? "no_table" : "db" });
   }
   return row;
@@ -346,7 +346,7 @@ export async function sendFeedback({ rating, comment, question, answer, model })
   });
   if (error) {
     const missing = /does not exist|schema cache|not find/i.test(error.message || "");
-    throw new Error(missing ? "Feedback isn't set up yet — an admin needs to run supabase-learning.sql." : error.message);
+    throw new Error(missing ? "Feedback isn't set up yet." : error.message);
   }
 }
 

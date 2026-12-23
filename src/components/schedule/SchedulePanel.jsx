@@ -246,7 +246,7 @@ export default function SchedulePanel({ clients, session, onOpenClient }) {
     } catch (e) {
       setEvents((es) => es.filter((x) => x.id !== ev.id));
       if (isMissingTable(e)) setStorageMissing(true);
-      toast.error("Couldn't save item", isMissingTable(e) ? "Run supabase-schedule.sql first." : e.message);
+      toast.error("Couldn't save item", isMissingTable(e) ? "Calendar storage isn't set up yet." : e.message);
     }
   }
 
@@ -471,8 +471,7 @@ export default function SchedulePanel({ clients, session, onOpenClient }) {
 
       {storageMissing && (
         <div className="cal-banner" role="status">
-          Calendar storage isn't set up yet, so new items can't be saved. Run <code>supabase-schedule.sql</code> in the Supabase SQL editor
-          (click Backup first), then refresh. Client next actions and releases still show.
+          Calendar storage isn't set up yet, so new items can't be saved. Client next actions and releases still show.
         </div>
       )}
 

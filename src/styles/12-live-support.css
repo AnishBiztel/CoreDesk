@@ -46,7 +46,6 @@
 
 .ls-setup { border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: 18px; text-align: center; }
 .ls-setup-title { font-weight: 600; font-size: 13px; }
-.ls-setup-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
 
 @media (max-width: 700px) {
   .ls-row { flex-wrap: wrap; }

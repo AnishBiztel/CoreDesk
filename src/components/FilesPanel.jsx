@@ -84,8 +84,7 @@ export default function FilesPanel({ clientId, userEmail }) {
 
       {errored && (
         <div className="alert alert-error">
-          File storage isn't set up yet. Create a private bucket named <b>client-files</b> in your Supabase
-          project (Storage → New bucket) and re-run <span className="mono">supabase-setup.sql</span>.
+          File storage isn't set up yet, so files can't be added here.
         </div>
       )}
 

@@ -22,6 +22,24 @@ password anytime.
 statement uses `IF NOT EXISTS` / `DROP POLICY IF EXISTS`, so it only adds what's
 missing and won't touch your existing clients.
 
+### Extra features: one SQL file each
+
+The app doesn't show setup steps, so a feature whose file hasn't been run is
+simply marked "isn't set up yet". Run each file once in **SQL Editor**, in this
+order. Every file is safe to run again. For the three marked *Backup first*,
+click **Backup** in the app before running it.
+
+1. `supabase-products.sql`: Products, each with its own roadmap *(Backup first)*
+2. `supabase-schedule.sql`: Schedule calendar *(Backup first)*
+3. `supabase-live-support.sql`: Live Support log *(Backup first)*
+4. `supabase-appearance.sql`: team default accent colour (Settings → Appearance)
+5. `supabase-assistant.sql`: Assistant record of approved actions
+6. `supabase-solution.sql`: Assistant Solution file for each client
+7. `supabase-knowledge.sql`: Assistant knowledge base (search)
+8. `supabase-learning.sql`: Assistant learning memory and feedback (needs step 7 first)
+9. `supabase-chats.sql`: saved Assistant chats on every device
+10. `supabase-library.sql`: Settings → Knowledge library
+
 **Note on roles:** the very first person to sign up becomes an **admin**
 automatically; everyone after that is a **member**. Admins can permanently
 delete clients from Trash, manage teammates' roles, and edit the default

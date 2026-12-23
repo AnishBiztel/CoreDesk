@@ -31,20 +31,6 @@
 .ap-custom.is-on { background: var(--sw); }
 .ap-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 
-.ap-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-.ap-mock { border: 1px solid; border-radius: 6px; padding: 10px; font-family: var(--font); }
-.ap-mock-title { font-size: 10.5px; font-weight: 600; margin-bottom: 7px; text-transform: none; }
-.ap-mock-card { border: 1px solid; border-radius: 5px; padding: 0 10px 10px; }
-.ap-mock-tabs { display: flex; gap: 14px; border-bottom: 1px solid; margin-bottom: 10px; font-size: 11.5px; font-weight: 600; }
-.ap-mock-tabs span { padding: 8px 0 7px; }
-.ap-mock-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ap-mock-btn { color: #fff; font-size: 11.5px; font-weight: 600; padding: 5px 11px; border-radius: 4px; }
-.ap-mock-link { font-size: 11.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-.ap-mock-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; }
-.ap-mock, .ap-mock-card, .ap-mock-btn, .ap-mock-link, .ap-mock-badge, .ap-mock-tabs span {
-  transition: background-color var(--duration-quick) var(--ease-standard), color var(--duration-quick) var(--ease-standard), box-shadow var(--duration-quick) var(--ease-standard);
-}
-
 .ap-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .ap-link {
   background: none; border: none; padding: 0; cursor: pointer; font-family: var(--font);
@@ -58,8 +44,6 @@
   border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted);
 }
 .ap-admin b { color: var(--ink); }
-.ap-admin code { font-family: var(--mono); font-size: 11.5px; background: var(--panel-3); padding: 1px 5px; border-radius: 3px; }
 @media (max-width: 520px) {
-  .ap-preview { grid-template-columns: 1fr; }
   .ap-status { margin-left: 0; width: 100%; }
 }

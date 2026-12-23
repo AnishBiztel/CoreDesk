@@ -100,7 +100,7 @@ export default function KnowledgeLibrary({ isAdmin }) {
 
       {error?.code === "no_bucket" ? (
         <div className="alert alert-error">
-          The library isn't set up yet. In Supabase, open <b>SQL Editor</b>, paste in <span className="mono">supabase-library.sql</span> and click <b>Run</b>.
+          The library isn't set up yet.
         </div>
       ) : error ? (
         <div className="alert alert-error">Couldn't load the library: {error.message}</div>

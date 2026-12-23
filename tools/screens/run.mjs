@@ -128,8 +128,11 @@ async function main() {
       await shot(`${mode}-8-client-panel`);
       await ev(`document.querySelector('.dp-panel [aria-label="Close"]')?.click(); true`);
       await sleep(500);
+      await ev(`(() => { const b = document.querySelector('.navrail-footer'); if (!b) throw new Error('Settings button not found'); b.click(); return true; })()`);
+      await sleep(1000);
+      await shot(`${mode}-9-settings`);
     }
-    console.log(`Saved ${PAGES.length * 2 + 2} screenshots to ${path.relative(ROOT, OUT)}`);
+    console.log(`Saved ${PAGES.length * 2 + 4} screenshots to ${path.relative(ROOT, OUT)}`);
     if (errors.length) {
       console.log("Page errors:\n" + errors.map((e) => "  " + e.split("\n")[0]).join("\n"));
       process.exitCode = 1;

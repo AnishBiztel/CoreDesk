@@ -215,7 +215,7 @@ export default function SolutionPanel({ clientId, clientName, onAskAssistant }) 
     return (
       <div className="sf-empty">
         {error.code === "no_table"
-          ? <>The Solution file isn't set up yet. In Supabase, open <b>SQL Editor</b>, paste in <code>supabase-solution.sql</code> and click <b>Run</b>.</>
+          ? <>The Solution file isn't set up yet.</>
           : <>Couldn't load the Solution file: {error.message}</>}
       </div>
     );

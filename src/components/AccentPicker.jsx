@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Check } from "../lib/icons";
 import { useAccent } from "../lib/AccentContext";
 import { useToast } from "./Toast";
-import { ACCENTS, DEFAULT_ACCENT, accentLabel, isHex, rolesFor } from "../lib/accent";
+import { ACCENTS, DEFAULT_ACCENT, accentLabel, isHex } from "../lib/accent";
 
 // Appearance → accent colour. Clicking a swatch previews it across the whole
 // app straight away; "Save my color" keeps it on the user's account (so it
@@ -72,11 +72,6 @@ export default function AccentPicker({ isAdmin }) {
         </label>
       </div>
 
-      <div className="ap-preview">
-        <ModePreview mode="light" choice={current} />
-        <ModePreview mode="dark" choice={current} />
-      </div>
-
       <div className="ap-actions">
         <button className="btn btn-primary btn-sm" disabled={busy || !dirty} onClick={() => run(() => savePersonal(current), `${accentLabel(current)} saved as your color`)}>
           Save my color
@@ -96,45 +91,16 @@ export default function AccentPicker({ isAdmin }) {
         </span>
       </div>
 
-      {isAdmin && (
+      {isAdmin && workspaceReady && (
         <div className="ap-admin">
-          {workspaceReady ? (
-            <>
-              <span>Team default: <b>{accentLabel(workspace || DEFAULT_ACCENT)}</b>. Used by everyone who hasn't picked their own.</span>
-              {current !== (workspace || DEFAULT_ACCENT) && (
-                <button className="ap-link" disabled={busy} onClick={() => run(() => saveWorkspace(current), `${accentLabel(current)} is now the team default`)}>
-                  Make {accentLabel(current)} the team default
-                </button>
-              )}
-            </>
-          ) : (
-            <span>To set a team default color, run <code>supabase-appearance.sql</code> once in the Supabase SQL Editor.</span>
+          <span>Team default: <b>{accentLabel(workspace || DEFAULT_ACCENT)}</b>. Used by everyone who hasn't picked their own.</span>
+          {current !== (workspace || DEFAULT_ACCENT) && (
+            <button className="ap-link" disabled={busy} onClick={() => run(() => saveWorkspace(current), `${accentLabel(current)} is now the team default`)}>
+              Make {accentLabel(current)} the team default
+            </button>
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-// A small mock of the app in one mode, using that mode's version of the colour.
-function ModePreview({ mode, choice }) {
-  const r = rolesFor(choice, mode);
-  const light = mode === "light";
-  const page = light ? { bg: "#F8F9FF", panel: "#FFFFFF", ink: "#0F172A", muted: "#475569", line: "#E5E7EB" } : { bg: "#000000", panel: "#111111", ink: "#FFFFFF", muted: "#A1A1AA", line: "#1F1F1F" };
-  return (
-    <div className="ap-mock" style={{ background: page.bg, borderColor: page.line, color: page.ink }} aria-hidden="true">
-      <div className="ap-mock-title" style={{ color: page.muted }}>{light ? "Light mode" : "Dark mode"}</div>
-      <div className="ap-mock-card" style={{ background: page.panel, borderColor: page.line }}>
-        <div className="ap-mock-tabs" style={{ borderColor: page.line }}>
-          <span style={{ color: page.ink, boxShadow: `inset 0 -2px 0 ${r.accent}` }}>Overview</span>
-          <span style={{ color: page.muted }}>Specs</span>
-        </div>
-        <div className="ap-mock-row">
-          <span className="ap-mock-btn" style={{ background: r.btn }}>Save</span>
-          <span className="ap-mock-link" style={{ color: light ? r.accent : r.accentInk }}>View client</span>
-          <span className="ap-mock-badge" style={{ background: r.accentSoft, color: r.accentInk }}>POC</span>
-        </div>
-      </div>
     </div>
   );
 }

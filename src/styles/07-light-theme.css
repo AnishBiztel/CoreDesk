@@ -151,7 +151,7 @@
 .kpi-card-neutral, .rail-kpi-neutral { background: var(--panel-2); border-color: var(--line); }
 .kpi-card-accent, .rail-kpi-accent { background: var(--panel-2); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .kpi-card-accent .kpi-num, .rail-kpi-accent .rail-kpi-num { color: var(--ink); }
-.kpi-card-red, .rail-kpi-red { background: var(--panel-2); border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
+.kpi-card-red, .rail-kpi-red { background: var(--panel-2); border-color: var(--line); }
 .kpi-card-red .kpi-num { color: var(--red); }
 .kpi-card-amber, .rail-kpi-amber { background: var(--panel-2); border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); }
 .kpi-card-amber .kpi-num { color: var(--amber); }

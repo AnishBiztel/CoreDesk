@@ -228,10 +228,7 @@ export default function LiveSupportPanel({ clients, fixedClientId, userEmail, us
   if (missing) {
     return (
       <div className="ls-setup">
-        <div className="ls-setup-title">Live Support storage isn't set up yet</div>
-        <div className="ls-setup-sub">
-          Run <code>supabase-live-support.sql</code> in the Supabase SQL editor once, then reload.
-        </div>
+        <div className="ls-setup-title">Live Support isn't set up yet</div>
       </div>
     );
   }

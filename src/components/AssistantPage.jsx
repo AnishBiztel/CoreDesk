@@ -700,11 +700,12 @@ function KnowledgeStatus() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err?.code === "no_backend" || err?.code === "network") return null; // local preview without the API
+  if (err?.code === "no_table") return null; // knowledge base not set up yet: the Assistant works without it
   if (err) {
     return (
       <div className="as-kb as-kb-warn">
-        Knowledge base: {err.code === "no_table" ? <>not set up yet. Run <code>supabase-knowledge.sql</code> in Supabase.</> : err.message}
-        {err.code !== "no_table" && <button type="button" className="as-link" onClick={() => run()}>Try again</button>}
+        Knowledge base: {err.message}
+        <button type="button" className="as-link" onClick={() => run()}>Try again</button>
       </div>
     );
   }

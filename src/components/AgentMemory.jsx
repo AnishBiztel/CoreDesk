@@ -129,7 +129,7 @@ export default function AgentMemory({ isAdmin }) {
 
       {error?.code === "no_table" ? (
         <div className="alert alert-error">
-          The learning memory isn't set up yet. In Supabase, open <b>SQL Editor</b>, paste in <span className="mono">supabase-learning.sql</span> and click <b>Run</b>.
+          The learning memory isn't set up yet.
         </div>
       ) : error ? (
         <div className="alert alert-error">Couldn't load the memory: {error.message}</div>
