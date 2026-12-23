@@ -10,7 +10,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { uploadFile, logActivity } from "../lib/api";
 import { uid, downloadBlob } from "../lib/helpers";
 import {
-  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon, ChevronDown, Cpu, FileText, Attach, History,
+  Send, Sparkle, Copy, Mail, DocumentArrowDown, Check, X, ArrowUpRight, Plus, ColorIcon, ChevronDown, Cpu, FileText, Attach, History, PanelLeftExpand,
 } from "../lib/icons";
 import { useToast } from "./Toast";
 import AssistantDashboard from "./AssistantDashboard";
@@ -114,6 +114,16 @@ function firstName(email) {
 
 // What the model should remember about the cards it produced earlier.
 const CHAT_ONLY = "__chat"; // attach a file to this conversation without saving it to a client
+const CHATS_HIDDEN_KEY = "coredesk-chats-hidden"; // "1" when the user hid the chats list on a wide screen
+function chatsHiddenSaved() {
+  try { return localStorage.getItem(CHATS_HIDDEN_KEY) === "1"; } catch { return false; }
+}
+function saveChatsHidden(hidden) {
+  try {
+    if (hidden) localStorage.setItem(CHATS_HIDDEN_KEY, "1");
+    else localStorage.removeItem(CHATS_HIDDEN_KEY);
+  } catch { /* storage blocked: the choice lasts for this visit only */ }
+}
 
 function historyText(m) {
   if (m.role === "user" && m.fileText) {
@@ -167,7 +177,14 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
   const [chatsError, setChatsError] = useState(null);
   const [search, setSearch] = useState("");
   const [related, setRelated] = useState([]);
-  const [sideOpen, setSideOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 1100);
+  // The chats list: open on wide screens unless the user hid it (remembered in this browser);
+  // on narrow screens it slides over the chat and closes after picking one.
+  const [sideOpen, setSideOpen] = useState(() =>
+    typeof window === "undefined" || (window.innerWidth > 1100 && !chatsHiddenSaved()));
+  function showChats(open) {
+    setSideOpen(open);
+    if (window.innerWidth > 1100) saveChatsHidden(!open);
+  }
   const saveTimer = useRef(null);
   const loadedRef = useRef(null); // the messages of a chat just opened: no need to save them back
   const clientsById = useMemo(() => Object.fromEntries((clients || []).map((c) => [c.id, c])), [clients]);
@@ -513,16 +530,17 @@ export default function AssistantPage({ session, userEmail, clients, updateClien
       chats={chats} activeId={chatId} search={search} onSearch={setSearch}
       onOpen={openChat} onNew={newChat} onRename={renameChat} onPin={pinChat} onDelete={removeChat}
       related={related} onBringIn={bringIn} error={chatsError} clientsById={clientsById} busy={busy}
-      open={sideOpen} onClose={() => setSideOpen(false)}
+      open={sideOpen} onClose={() => showChats(false)}
     />
     {sideOpen && <div className="cs-backdrop" onClick={() => setSideOpen(false)} />}
     <div className="as-page">
       <div className="as-head">
         <div className="as-head-title">
-          <button type="button" className="btn btn-ghost btn-sm as-chats-btn" onClick={() => setSideOpen((o) => !o)}
-            aria-label={sideOpen ? "Hide chats" : "Show chats"} title={sideOpen ? "Hide chats" : "Show saved chats"}>
-            <History size={16} />
-          </button>
+          {!sideOpen && (
+            <button type="button" className="btn btn-ghost btn-sm as-chats-btn" onClick={() => showChats(true)} aria-label="Show chats" title="Show chats">
+              <PanelLeftExpand size={18} />
+            </button>
+          )}
           <ColorIcon name="bot" size={26} />
           <div>
             <h1 className="page-title" style={{ fontSize: 20 }}>Assistant</h1>

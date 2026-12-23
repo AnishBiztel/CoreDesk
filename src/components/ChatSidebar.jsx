@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Pencil, Trash2, Flag, X } from "../lib/icons";
+import { Search, Pencil, Trash2, Flag, PanelLeftContract } from "../lib/icons";
 
 // Saved chats: the list beside the Assistant, styled like the Clients list. Each chat appears once.
 // Chats related to the open one (same clients or topic) are grouped first; hovering one offers
@@ -80,7 +80,7 @@ export default function ChatSidebar({
     <aside className={"cs" + (open ? " is-open" : "")} aria-label="Saved chats">
       <div className="cs-top">
         <div className="sidebar-title">Chats</div>
-        <button type="button" className="icon-btn cs-close" onClick={onClose} aria-label="Close chats"><X size={14} /></button>
+        <button type="button" className="icon-btn cs-close" onClick={onClose} aria-label="Hide chats" title="Hide chats"><PanelLeftContract size={18} /></button>
       </div>
       <div className="search-box cs-search">
         <Search size={14} color="var(--muted-2)" />
