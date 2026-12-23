@@ -74,7 +74,7 @@ export default function ChangelogPanel({
           <div className="rm-form-grid">
             <label className="rm-field">
               <span>Version or name</span>
-              <input className="input" autoFocus value={version} onChange={(e) => setVersion(e.target.value)} placeholder="e.g. v2.4 or December update" />
+              <input className="input" autoFocus value={version} onChange={(e) => setVersion(e.target.value)} />
             </label>
             <label className="rm-field">
               <span>Release date</span>
@@ -82,7 +82,7 @@ export default function ChangelogPanel({
             </label>
             <label className="rm-field rm-field-wide">
               <span>Summary (optional)</span>
-              <textarea className="input" rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="One or two lines on what changed for clients" />
+              <textarea className="input" rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />
             </label>
           </div>
           <div className="rm-form-actions">

@@ -167,7 +167,7 @@ function IdeaPanel({
                         </td>
                         <td>
                           <DebouncedField
-                            className="input" placeholder="e.g. Needed before their pilot ends"
+                            className="input"
                             aria-label={`Note for ${clientName(r.client_id)}`}
                             value={r.note || ""} onCommit={(v) => onUpdateRequest(r.id, { note: v })}
                           />
@@ -204,7 +204,6 @@ function IdeaPanel({
           <div className="dp-section-label">What it is</div>
           <DebouncedField
             as="textarea" className="input rm-textarea" rows={4} value={item.description || ""}
-            placeholder="The problem it solves and who it's for"
             aria-label="Description" onCommit={(v) => set({ description: v })}
           />
         </section>
@@ -213,7 +212,6 @@ function IdeaPanel({
           <div className="dp-section-label">Notes</div>
           <DebouncedField
             as="textarea" className="input rm-textarea" rows={3} value={item.notes || ""}
-            placeholder="Links, open questions, decisions"
             aria-label="Notes" onCommit={(v) => set({ notes: v })}
           />
         </section>

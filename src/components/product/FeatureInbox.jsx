@@ -85,7 +85,6 @@ export default function FeatureInbox({ items, requests, clients, ready, product,
       <form className="rm-add" onSubmit={submit}>
         <input
           aria-label="New idea" className="input rm-add-title" value={title} onChange={(e) => setTitle(e.target.value)}
-          placeholder="Add an idea, e.g. Email the supervisor when a camera goes offline"
         />
         {ready && (
           <ClientPicker
