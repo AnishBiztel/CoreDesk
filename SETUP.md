@@ -41,6 +41,7 @@ click **Backup** in the app before running it.
 10. `supabase-library.sql`: Settings → Knowledge library
 11. `supabase-owner.sql`: Product Owner role, names, and sign-in for chosen
     addresses outside @biztel.ai (see section 6)
+12. `supabase-bom-sheets.sql`: Hardware / BOM → Sheets (Excel-like BOM sheets)
 
 **Note on roles:** the very first person to sign up becomes an **admin**
 automatically; everyone after that is a **member**. Admins can permanently

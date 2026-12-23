@@ -40,6 +40,27 @@ const chats = [
   { id: "ch2", user_id: U, user_email: "demo@example.com", title: "Blister pack camera options", title_locked: false, client_ids: ["c3"], messages: [], message_count: 4, search_text: "", pinned: false, created_at: day(-2), updated_at: day(-1) },
   { id: "ch3", user_id: U, user_email: "demo@example.com", title: "Weekly pipeline summary", title_locked: false, client_ids: [], messages: [], message_count: 2, search_text: "", pinned: false, created_at: day(-8), updated_at: day(-7) },
 ];
+// A small made-up BOM workbook, with formulas, as saved in bom_sheets.
+const T = (v) => ({ v, m: v, ct: { fa: "General", t: "g" }, bl: 1 });
+const N = (v) => ({ v, m: String(v), ct: { fa: "General", t: "n" } });
+const F = (f, v) => ({ f, v, m: String(v), ct: { fa: "General", t: "n" } });
+const parts = [["Camera 5MP", "Vendor A", 2, 30000], ["Edge processor", "Vendor B", 1, 150000], ["PoE switch", "Vendor A", 1, 10000], ["Cables and mounts", "Vendor C", 1, 6000]];
+const SAMPLE_SHEET = [{
+  name: "Line 3", id: "tab1", order: 0, status: 1, row: 100, column: 26,
+  config: { columnlen: { 0: 180, 1: 110 } },
+  celldata: [
+    ...["Item", "Vendor", "Qty", "Unit price", "Total"].map((h, c) => ({ r: 0, c, v: T(h) })),
+    ...parts.flatMap(([item, vendor, qty, price], i) => [
+      { r: i + 1, c: 0, v: { v: item, m: item, ct: { fa: "General", t: "g" } } },
+      { r: i + 1, c: 1, v: { v: vendor, m: vendor, ct: { fa: "General", t: "g" } } },
+      { r: i + 1, c: 2, v: N(qty) }, { r: i + 1, c: 3, v: N(price) },
+      { r: i + 1, c: 4, v: F(`=C${i + 2}*D${i + 2}`, qty * price) },
+    ]),
+    { r: 6, c: 3, v: T("Total") },
+    { r: 6, c: 4, v: { ...F("=SUM(E2:E5)", parts.reduce((t, p) => t + p[2] * p[3], 0)), bl: 1 } },
+  ],
+}];
+
 export const FIXTURES = {
   profiles: [{ id: U, email: "demo@example.com", full_name: "Demo User", role: "admin", owner: true, created_at: day(-90) }, { id: "u3", email: "lead@example.com", role: "admin", owner: false, created_at: day(-85) }, { id: "u2", email: "teammate@example.com", role: "member", owner: false, created_at: day(-80) }],
   workspace_settings: [{ id: 1, gathering_questions: gq, gtd_steps: [], updated_at: day(-10) }],
@@ -66,6 +87,7 @@ export const FIXTURES = {
     { id: "h2", name: "Ring light 120mm", model: "RL-120", stock_count: 1, vendor_note: "", lead_time: "1 week", status: "To Be Procured", price: 12000, linked_feature_id: null, client_id: "c1", created_by: U, created_at: day(-20), updated_at: day(-3) },
   ],
   agent_chats: chats,
+  bom_sheets: [{ id: "bs1", title: "BOM - Line 3 inspection", client_id: "c1", updated_at: day(-1), updated_by_email: "demo@example.com", sheets: SAMPLE_SHEET }],
   agent_lessons: [], agent_examples: [], agent_feedback: [], agent_corrections: [], assistant_audit: [], knowledge_sources: [], solution_sections: [],
 };
 export const USER = { id: U, email: "demo@example.com", user_metadata: {} };

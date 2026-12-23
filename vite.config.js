@@ -47,8 +47,16 @@ export default defineConfig(({ mode }) => {
         // Supabase API calls are left to the network (never cached) so data
         // is always fresh — this is an installable shell, not an offline-first app.
         globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
+        // The spreadsheet engine (Hardware / BOM -> Sheets) is ~2.8 MB: not part of the
+        // install for everyone; it's cached the first time someone opens Sheets.
+        globIgnores: ["**/BomSheets-*.js"],
         navigateFallbackDenylist: [/^\/supabase/],
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => /\/assets\/BomSheets-[^/]+\.js$/.test(url.pathname),
+            handler: "CacheFirst",
+            options: { cacheName: "coredesk-sheets", expiration: { maxEntries: 4 } },
+          },
           {
             urlPattern: ({ url }) => url.hostname.endsWith("supabase.co"),
             handler: "NetworkOnly",

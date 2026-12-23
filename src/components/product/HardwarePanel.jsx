@@ -1,9 +1,14 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, lazy, Suspense } from "react";
 import { Plus, Trash2, Download } from "../../lib/icons";
 import { HARDWARE_STATUSES, HARDWARE_STATUS_COLORS } from "../../lib/constants";
 import DebouncedField from "../DebouncedField";
 import { exportToExcel } from "../../lib/excel";
 import { useConfirm } from "../ConfirmDialog";
+
+// The spreadsheet engine is large, so it loads only when the Sheets view opens.
+const BomSheets = lazy(() => import("./BomSheets"));
+const VIEW_KEY = "coredesk-bom-view";
+const readView = () => { try { return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "sheets"; } catch { return "sheets"; } };
 
 // Price shown as "₹85,000"; click to type a plain number.
 function PriceField({ value, onCommit }) {
@@ -34,6 +39,11 @@ function PriceField({ value, onCommit }) {
 
 export default function HardwarePanel({ items, features, clients, onAdd, onUpdate, onDelete }) {
   const [clientFilter, setClientFilter] = useState("all"); // "all" | "unassigned" | a client id
+  const [view, setView] = useState(readView); // sheets | list
+  function showView(v) {
+    setView(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked */ }
+  }
   const confirmDialog = useConfirm();
   const tableRef = useRef(null);
 
@@ -81,8 +91,9 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
       <div className="page-header">
         <div>
           <h1 className="page-title">Hardware / BOM</h1>
-          <div className="page-sub">Click any cell to edit it.</div>
+          <div className="page-sub">{view === "sheets" ? "Works like Excel: type =SUM(...), =VLOOKUP(...) and more. Saves as you go." : "Click any cell to edit it."}</div>
         </div>
+        {view === "list" && (
         <div className="page-actions">
           <select className="input" style={{ width: 180 }} value={clientFilter} onChange={(e) => setClientFilter(e.target.value)}>
             <option value="all">All clients</option>
@@ -92,11 +103,23 @@ export default function HardwarePanel({ items, features, clients, onAdd, onUpdat
           <button className="btn btn-sm" onClick={handleExport}><Download size={13} /> Download Excel</button>
           <button className="btn btn-primary btn-sm" onClick={handleAdd}><Plus size={13} /> Add component</button>
         </div>
+        )}
       </div>
 
-      {filtered.length === 0 && <div className="no-items">{items.length === 0 ? "No hardware logged yet." : "No components for this filter."}</div>}
+      <div className="tabs bom-views" role="tablist">
+        <button role="tab" aria-selected={view === "sheets"} className={"tab-btn" + (view === "sheets" ? " active" : "")} onClick={() => showView("sheets")}>Sheets</button>
+        <button role="tab" aria-selected={view === "list"} className={"tab-btn" + (view === "list" ? " active" : "")} onClick={() => showView("list")}>Parts list</button>
+      </div>
 
-      {filtered.length > 0 && (
+      {view === "sheets" && (
+        <Suspense fallback={<div className="no-items">Loading sheets…</div>}>
+          <BomSheets clients={clients} />
+        </Suspense>
+      )}
+
+      {view === "list" && filtered.length === 0 && <div className="no-items">{items.length === 0 ? "No hardware logged yet." : "No components for this filter."}</div>}
+
+      {view === "list" && filtered.length > 0 && (
         <div className="card" style={{ overflowX: "auto" }}>
           <table className="data-table bom-table" ref={tableRef}>
             <thead>

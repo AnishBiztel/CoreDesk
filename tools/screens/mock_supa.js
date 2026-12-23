@@ -1,24 +1,30 @@
 // Stand-in for src/supabaseClient.js: answers every query from fixtures.js, never touches a real database.
 import { FIXTURES, USER } from "./fixtures.js";
 const session = { user: USER, access_token: "t" };
+window.__FIXTURES = FIXTURES; // lets click tests check what was saved
 const realFetch = window.fetch.bind(window);
 window.fetch = (url, opts) => String(url).includes("/api/") ? Promise.resolve(new Response("{}", { status: 200, headers: { "content-type": "application/json" } })) : realFetch(url, opts);
 const ok = (data, extra = {}) => ({ data, error: null, count: Array.isArray(data) ? data.length : null, ...extra });
 function builder(table) {
   const st = { op: "select", filters: [], orders: [], limit: null, single: false, maybe: false, payload: null, returning: false };
+  const matches = (r) => st.filters.every(([kind, col, val]) => kind === "eq" ? r[col] === val : kind === "neq" ? r[col] !== val : kind === "isnull" ? r[col] == null : kind === "notnull" ? r[col] != null : kind === "in" ? val.includes(r[col]) : true);
   const exec = () => {
-    let rows = (FIXTURES[table] || []).map((r) => ({ ...r }));
+    // Writes change the in-memory fixtures, so a test sees its own inserts, updates and deletes.
     if (st.op !== "select") {
+      const store = (FIXTURES[table] ||= []);
       if (st.op === "insert" || st.op === "upsert") {
         const arr = Array.isArray(st.payload) ? st.payload : [st.payload];
         const out = arr.map((r) => ({ created_at: new Date().toISOString(), ...r }));
+        store.unshift(...out.map((r) => ({ ...r })));
         return ok(st.single || st.maybe ? out[0] : out);
       }
-      return ok(st.single || st.maybe ? null : []);
+      const hit = store.filter(matches);
+      if (st.op === "update") hit.forEach((r) => Object.assign(r, st.payload));
+      if (st.op === "delete") hit.forEach((r) => store.splice(store.indexOf(r), 1));
+      const out = st.op === "update" ? hit.map((r) => ({ ...r })) : [];
+      return ok(st.single || st.maybe ? out[0] || null : out);
     }
-    for (const [kind, col, val] of st.filters) {
-      rows = rows.filter((r) => kind === "eq" ? r[col] === val : kind === "neq" ? r[col] !== val : kind === "isnull" ? r[col] == null : kind === "notnull" ? r[col] != null : kind === "in" ? val.includes(r[col]) : true);
-    }
+    let rows = (FIXTURES[table] || []).map((r) => ({ ...r })).filter(matches);
     for (const [col, asc] of [...st.orders].reverse()) rows.sort((a, b) => (a[col] > b[col] ? 1 : a[col] < b[col] ? -1 : 0) * (asc ? 1 : -1));
     if (st.limit != null) rows = rows.slice(0, st.limit);
     if (st.single) return rows.length ? ok(rows[0]) : { data: null, error: { code: "PGRST116", message: "no rows" } };
