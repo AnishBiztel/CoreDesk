@@ -36,7 +36,7 @@ export default function RoadmapBoard({ items, requests, clients, profiles, produ
       <div className="page-header">
         <div>
           <h1 className="page-title">Roadmap</h1>
-          <div className="page-sub">{product ? `${product.name} · ` : ""}What we're building now, next and later. Drag a card to move it.</div>
+          {product && <div className="page-sub">{product.name}</div>}
         </div>
       </div>
 

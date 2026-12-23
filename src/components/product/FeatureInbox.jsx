@@ -56,11 +56,10 @@ export default function FeatureInbox({ items, requests, clients, ready, product,
       <div className="page-header">
         <div>
           <h1 className="page-title">Idea inbox</h1>
-          <div className="page-sub">{product ? `${product.name} · ` : ""}{ready ? "Every idea, ranked. The top ones help the most clients for the least work." : "Every idea that hasn't shipped, newest first."}</div>
+          {product && <div className="page-sub">{product.name}</div>}
         </div>
       </div>
 
-      {!ready && <p className="rm-note">Scores, client links, owners and promises aren't set up yet.</p>}
 
       {ready && (
       <div className="kpi-row">
@@ -105,7 +104,6 @@ export default function FeatureInbox({ items, requests, clients, ready, product,
             </button>
           ))}
         </div>
-        {ready && <span className="rm-hint">Score = value against effort, plus how many clients asked and the deal size</span>}
       </div>
 
       {rows.length === 0 ? (

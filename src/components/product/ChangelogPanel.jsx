@@ -58,7 +58,7 @@ export default function ChangelogPanel({
       <div className="page-header">
         <div>
           <h1 className="page-title">Changelog</h1>
-          <div className="page-sub">{product ? `${product.name} · ` : ""}Every release and what was in it. Let the clients who asked know it's live.</div>
+          {product && <div className="page-sub">{product.name}</div>}
         </div>
         {!adding && (
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={14} /> New release</button>
@@ -165,12 +165,11 @@ export default function ChangelogPanel({
 
                   {open && (
                     <div className="rm-tell">
-                      <div className="rm-tell-head">Each email opens in Gmail, ready to check and send.</div>
                       {emails.map((m) => (
                         <div className="rm-tell-row" key={m.clientId}>
                           <div className="rm-tell-who">
                             <span className="rm-strong">{m.name}</span>
-                            <span className="rm-sub">{m.to || "No email in the client's contact. Add the address in Gmail."}</span>
+                            <span className="rm-sub">{m.to || "No email on file"}</span>
                           </div>
                           <span className="rm-sub rm-tell-what">{m.features.join(", ")}</span>
                           <a className="btn btn-sm" href={m.href} target="_blank" rel="noreferrer"><Mail size={13} /> Write email</a>

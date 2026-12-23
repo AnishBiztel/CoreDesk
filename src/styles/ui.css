@@ -102,7 +102,6 @@ select.input.status-pill-select {
 
 /* Roadmap: Idea inbox, Now/Next/Later board, Changelog and the idea side panel. Flat, divider-based, like the client panel. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.rm-note { font-size: 12.5px; color: var(--muted); margin: -10px 0 16px; }
 .rm-sub { font-size: 12px; color: var(--muted); }
 .rm-strong { font-weight: 500; color: var(--ink); }
 .rm-num { text-align: right; }
@@ -118,7 +117,6 @@ select.input.status-pill-select {
 .rm-add .rm-add-title { flex: 1 1 auto; min-width: 0; }
 .rm-add .rm-add-client { flex: 0 0 220px; }
 .rm-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; }
-.rm-hint { font-size: 12px; color: var(--muted-2); }
 
 /* Ranked table */
 .rm-table-wrap { border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-x: auto; }
@@ -229,9 +227,8 @@ select.input.status-pill-select {
 .rm-release-items li::marker { color: var(--muted-2); }
 .rm-release-none { margin-top: 8px; }
 .rm-tell { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.rm-tell-head { font-size: 12px; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
 .rm-tell-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) auto; align-items: center; gap: 12px; padding: 9px 12px; border-top: 1px solid var(--line-soft); }
-.rm-tell-head + .rm-tell-row { border-top: none; }
+.rm-tell-row:first-child { border-top: none; }
 .rm-tell-who { display: flex; flex-direction: column; min-width: 0; }
 .rm-tell-who .rm-sub, .rm-tell-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rm-tell-row .btn { text-decoration: none; white-space: nowrap; }
@@ -245,7 +242,6 @@ select.input.status-pill-select {
 .rm-title-input:hover { border-color: var(--line); }
 .rm-title-input:focus { border-color: var(--muted-2); background: var(--panel-2); }
 .rm-drawer-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 22px; font-size: 12.5px; color: var(--muted); }
-.rm-drawer .rm-note { margin: -8px 0 18px; }
 .rm-props { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .rm-props .dp-prop-row { margin: 0; }
 .rm-date { background: none; border: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; color-scheme: light dark; }
@@ -269,7 +265,6 @@ select.input.status-pill-select {
 .rm-seg-btn:hover { background: var(--panel-2); color: var(--ink); }
 .rm-seg-btn.on { background: var(--ink); color: var(--bg); font-weight: 600; }
 .rm-seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.rm-level-hint { margin-top: 6px; }
 .rm-req-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
 .rm-req-table th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 0 8px 6px 0; border-bottom: 1px solid var(--line); }
 .rm-req-table th.rm-num { text-align: right; }

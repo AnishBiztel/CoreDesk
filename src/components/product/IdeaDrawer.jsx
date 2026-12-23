@@ -68,7 +68,6 @@ function IdeaPanel({
           <IdeaTags item={item} clients={clients} />
         </div>
 
-        {!ready && <p className="rm-note">Scores, client links, owners and promises aren't set up yet.</p>}
 
         <div className="rm-props">
           <div className="dp-prop-row">
@@ -123,10 +122,7 @@ function IdeaPanel({
             <section className="rm-section">
               <div className="rm-score-head">
                 <span className={"rm-score lg " + scoreTier(score)}>{score}</span>
-                <div>
-                  <div className="rm-strong">Score out of 100</div>
-                  <div className="rm-sub">Higher means more clients helped for less work.</div>
-                </div>
+                <div className="rm-strong">Score out of 100</div>
               </div>
               <div className="rm-bars">
                 <Bar label="Value against effort" got={parts.work} max={60} />
@@ -138,12 +134,10 @@ function IdeaPanel({
             <section className="rm-section rm-levels">
               <Level
                 label="Value to clients" words={VALUE_WORDS} value={item.value_score}
-                hint="How much it helps the clients who'd use it."
                 onPick={(v) => set({ value_score: v })}
               />
               <Level
                 label="Effort to build" words={EFFORT_WORDS} value={item.effort_score}
-                hint="Roughly how long it takes the team."
                 onPick={(v) => set({ effort_score: v })}
               />
             </section>
@@ -238,7 +232,7 @@ function Bar({ label, got, max }) {
   );
 }
 
-function Level({ label, hint, words, value, onPick }) {
+function Level({ label, words, value, onPick }) {
   return (
     <div className="rm-level">
       <div className="rm-level-head">
@@ -255,7 +249,6 @@ function Level({ label, hint, words, value, onPick }) {
           </button>
         ))}
       </div>
-      <div className="rm-sub rm-level-hint">{hint}</div>
     </div>
   );
 }
