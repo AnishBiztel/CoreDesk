@@ -3,7 +3,7 @@ import { Workbook } from "@fortune-sheet/react";
 import "@fortune-sheet/react/dist/index.css";
 import { locale } from "@fortune-sheet/core";
 import "../../lib/sheetFormulaFix"; // TRUE / FALSE in formulas
-import { Plus, Trash2, Download, Upload } from "../../lib/icons";
+import { Plus, Trash2, Download, Upload, Pencil } from "../../lib/icons";
 import { listBomSheets, loadBomSheet, createBomSheet, saveBomSheet, deleteBomSheet } from "../../lib/bomSheetsApi";
 import { newTab, toStored, toWorkbook, toXlsx, fromXlsx } from "../../lib/sheetData";
 import { useToast } from "../Toast";
@@ -40,8 +40,9 @@ export default function BomSheets({ clients }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [status, setStatus] = useState("saved"); // saved | unsaved | saving | conflict | error
   const [title, setTitle] = useState("");
+  const [naming, setNaming] = useState(false); // "New sheet" asks for a name first
+  const [newName, setNewName] = useState("");
   const fileRef = useRef(null);
-  const titleRef = useRef(null);
   // Save state lives in refs so a save started by a timer always sees the latest edit.
   const activeRef = useRef(null);
   const pending = useRef({}); // fields waiting to be saved: sheets / title / client_id
@@ -139,18 +140,22 @@ export default function BomSheets({ clients }) {
     queue({ sheets: stored });
   }
 
-  async function newSheet(fromFile) {
+  async function newSheet(fields) {
     await flush();
     try {
-      const row = await createBomSheet(fromFile || { title: "Untitled sheet", sheets: [newTab()] });
+      const row = await createBomSheet(fields);
       setList((ls) => [row, ...(ls || [])]);
       await open(row.id);
-      if (!fromFile) setTimeout(() => titleRef.current?.select(), 50);
       return row;
     } catch (e) {
       toast.error("Couldn't create the sheet", e.message);
       return null;
     }
+  }
+
+  function createNamed() {
+    setNaming(false);
+    newSheet({ title: newName.trim() || "Untitled sheet", sheets: [newTab()] });
   }
 
   async function upload(file) {
@@ -224,20 +229,34 @@ export default function BomSheets({ clients }) {
   if (list === null) return <div className="no-items">Loading sheets…</div>;
 
   const statusText = { saved: "Saved", unsaved: "Unsaved changes", saving: "Saving…", error: "Not saved", conflict: "" }[status];
+  const others = list.filter((r) => r.id !== active?.id);
 
   return (
     <div className="bs">
       <input ref={fileRef} type="file" hidden accept=".xlsx,.xls,.ods,.csv" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
 
       <div className="bs-bar">
-        {list.length > 0 && (
-          <select className="input bs-pick" aria-label="Open a sheet" value={active?.id || ""} onChange={(e) => open(e.target.value)}>
-            {list.map((r) => <option key={r.id} value={r.id}>{r.title}{r.client_id && clientName(r.client_id) ? ` · ${clientName(r.client_id)}` : ""}</option>)}
-          </select>
+        {naming ? (
+          <form className="bs-new" onSubmit={(e) => { e.preventDefault(); createNamed(); }}>
+            <label className="bs-label" htmlFor="bs-new-name">Name the new sheet</label>
+            <input id="bs-new-name" className="input bs-title" autoFocus placeholder="e.g. RoboArm BOM" value={newName}
+              onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setNaming(false); }} />
+            <button type="submit" className="btn btn-sm btn-primary">Create</button>
+            <button type="button" className="btn btn-sm" onClick={() => setNaming(false)}>Cancel</button>
+          </form>
+        ) : (
+          <>
+            {others.length > 0 && (
+              <select className="input bs-pick" aria-label="Open another sheet" value="" onChange={(e) => e.target.value && open(e.target.value)}>
+                <option value="" disabled>Open another sheet ({others.length})</option>
+                {others.map((r) => <option key={r.id} value={r.id}>{r.title}{r.client_id && clientName(r.client_id) ? ` · ${clientName(r.client_id)}` : ""}</option>)}
+              </select>
+            )}
+            <button className="btn btn-sm" onClick={() => { setNewName(""); setNaming(true); }}><Plus size={13} /> New sheet</button>
+            <button className="btn btn-sm" onClick={() => fileRef.current?.click()} title="Open an Excel or Google Sheets file as a new sheet"><Upload size={13} /> Upload Excel</button>
+            {active && <button className="btn btn-sm" onClick={download}><Download size={13} /> Download Excel</button>}
+          </>
         )}
-        <button className="btn btn-sm" onClick={() => newSheet()}><Plus size={13} /> New sheet</button>
-        <button className="btn btn-sm" onClick={() => fileRef.current?.click()} title="Open an Excel or Google Sheets file as a new sheet"><Upload size={13} /> Upload Excel</button>
-        {active && <button className="btn btn-sm" onClick={download}><Download size={13} /> Download Excel</button>}
       </div>
 
       {list.length === 0 && (
@@ -250,10 +269,15 @@ export default function BomSheets({ clients }) {
       {active && (
         <>
           <div className="bs-meta">
-            <input ref={titleRef} className="input bs-title" aria-label="Sheet name" value={title}
-              onChange={(e) => setTitle(e.target.value)} onBlur={renameDone}
-              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setTitle(activeRef.current?.title || ""); e.currentTarget.blur(); } }} />
-            <select className="input bs-client" aria-label="Client" value={active.client_id || ""} onChange={(e) => setClient(e.target.value)}>
+            <label className="bs-label" htmlFor="bs-name">Sheet name</label>
+            <span className="bs-name">
+              <Pencil size={13} aria-hidden="true" />
+              <input id="bs-name" className="input bs-title" value={title} title="Click to rename"
+                onChange={(e) => setTitle(e.target.value)} onBlur={renameDone}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setTitle(activeRef.current?.title || ""); e.currentTarget.blur(); } }} />
+            </span>
+            <label className="bs-label" htmlFor="bs-client">Client</label>
+            <select id="bs-client" className="input bs-client" value={active.client_id || ""} onChange={(e) => setClient(e.target.value)}>
               <option value="">No client</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name || "Untitled client"}</option>)}
             </select>
