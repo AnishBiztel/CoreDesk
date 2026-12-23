@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { beginEdit, endEdit } from "../lib/editGuard";
+import { DURATION } from "../lib/motion";
 
 /**
  * Wraps <input> or <textarea>. Keeps keystrokes instant and local, but only
@@ -15,6 +16,9 @@ export default function DebouncedField({ as = "input", value, onCommit, delay = 
   const timer = useRef(null);
   const lastCommitted = useRef(value);
   const focused = useRef(false);
+  // Brief pale-green flash + check after each save (see .is-saved in motion.css).
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef(null);
 
   // Only re-sync from the parent when its value changed for a reason other
   // than our own most recent commit (e.g. another teammate edited it, or a
@@ -34,6 +38,11 @@ export default function DebouncedField({ as = "input", value, onCommit, delay = 
     clearTimeout(timer.current);
     lastCommitted.current = v;
     onCommit(v);
+    setSaved(false);
+    clearTimeout(savedTimer.current);
+    // Next frame, so a second save within the flash restarts the animation.
+    requestAnimationFrame(() => setSaved(true));
+    savedTimer.current = setTimeout(() => setSaved(false), DURATION.saved);
   }
 
   function handleChange(e) {
@@ -64,6 +73,7 @@ export default function DebouncedField({ as = "input", value, onCommit, delay = 
   useEffect(
     () => () => {
       clearTimeout(timer.current);
+      clearTimeout(savedTimer.current);
       if (focused.current) {
         focused.current = false;
         endEdit();
@@ -73,5 +83,5 @@ export default function DebouncedField({ as = "input", value, onCommit, delay = 
   );
 
   const Tag = as;
-  return <Tag className={className} value={local} onChange={handleChange} {...rest} onFocus={handleFocus} onBlur={handleBlur} />;
+  return <Tag className={className + (saved ? " is-saved" : "")} value={local} onChange={handleChange} {...rest} onFocus={handleFocus} onBlur={handleBlur} />;
 }

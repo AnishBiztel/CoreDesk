@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronRight, ChevronDown, Trash2 } from "../../lib/icons";
+import { ChevronRight, Trash2 } from "../../lib/icons";
+import Collapse, { Chevron } from "../Collapse";
 import { PRIORITIES, PRIORITY_COLORS, FEATURE_STATUSES, FEATURE_STATUS_COLORS } from "../../lib/constants";
 import { handleEnterSave } from "../../lib/helpers";
 import DebouncedField from "../DebouncedField";
@@ -13,7 +14,7 @@ export default function FeatureCard({ item, onUpdate, onDelete, defaultOpen }) {
     <div className="spec-card">
       <div className="spec-card-head" onClick={() => setOpen(!open)}>
         <div className="spec-card-title">
-          {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+          <Chevron open={open} icon={ChevronRight} />
           <span className="priority-dot" style={{ background: PRIORITY_COLORS[item.priority] }} />
           <span>{item.title || "Untitled idea"}</span>
         </div>
@@ -40,7 +41,7 @@ export default function FeatureCard({ item, onUpdate, onDelete, defaultOpen }) {
           </button>
         </div>
       </div>
-      {open && (
+      <Collapse open={open}>
         <div className="spec-body">
           <div>
             <div className="field-label">Title</div>
@@ -77,7 +78,7 @@ export default function FeatureCard({ item, onUpdate, onDelete, defaultOpen }) {
             />
           </div>
         </div>
-      )}
+      </Collapse>
     </div>
   );
 }

@@ -11,6 +11,8 @@ import { SkeletonLine } from "./components/Skeleton";
 import { ThemeProvider } from "./lib/ThemeContext";
 import { FontProvider } from "./lib/FontContext";
 import "./styles.css";
+import "./motion.css";
+import TooltipLayer from "./components/TooltipLayer";
 
 function AppInner() {
   const [session, setSession] = useState(undefined); // undefined = checking, null = signed out
@@ -67,6 +69,7 @@ export default function App() {
         <ToastProvider>
           <ConfirmProvider>
             <AppInner />
+            <TooltipLayer />
           </ConfirmProvider>
         </ToastProvider>
       </FontProvider>

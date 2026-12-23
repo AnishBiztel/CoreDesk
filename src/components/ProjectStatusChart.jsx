@@ -66,7 +66,7 @@ export default function ProjectStatusChart({ clients = [] }) {
                   {item.stage}
                 </span>
                 <span className="project-status-row-bar">
-                  <span style={{ width: `${percentage}%`, background: item.color }} />
+                  <span style={{ transform: `scaleX(${percentage / 100})`, background: item.color }} />
                 </span>
                 <span className="project-status-count">{item.count}</span>
               </div>

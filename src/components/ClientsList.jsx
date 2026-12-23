@@ -2,14 +2,18 @@ import { useState } from "react";
 import { Download, Search } from "../lib/icons";
 import { daysSince, isOverdue, toCSV, downloadBlob } from "../lib/helpers";
 import { STAGES } from "../lib/constants";
+import { useListMotion, rowMotionClass } from "../lib/motion";
 
 function stageDuration(c) {
   return daysSince(c.stageEnteredAt);
 }
 
-export default function ClientsList({ filtered, products = [], onSelect, onAddClient, query, setQuery, stageFilter, setStageFilter }) {
+export default function ClientsList({ filtered, allClients, products = [], onSelect, onAddClient, query, setQuery, stageFilter, setStageFilter }) {
   const [sortKey, setSortKey] = useState("updatedAt");
   const [sortDir, setSortDir] = useState("desc");
+  // Added or edited rows (including realtime updates from teammates) flash, deleted rows fade out.
+  // allClients is the unfiltered list, so searching or filtering never flashes anything.
+  const rowMotion = useListMotion(sortedRows(), { getVersion: (c) => c.updatedAt || c.createdAt, universe: allClients });
 
   function sortedRows() {
     const rows = [...filtered];
@@ -121,10 +125,10 @@ export default function ClientsList({ filtered, products = [], onSelect, onAddCl
             </tr>
           </thead>
           <tbody>
-            {sortedRows().map((c) => {
+            {rowMotion.map(({ item: c, key, motion }) => {
               const dur = stageDuration(c);
               return (
-                <tr key={c.id} onClick={() => onSelect(c.id)}>
+                <tr key={key} className={rowMotionClass(motion).trim() || undefined} onClick={() => motion !== "leaving" && onSelect(c.id)}>
                   <td style={{ fontWeight: 600 }}>{c.name || "Untitled client"}</td>
                   <td style={{ color: "var(--muted)" }}>{c.departmentName || "—"}</td>
                   {products.length > 0 && (

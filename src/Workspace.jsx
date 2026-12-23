@@ -518,6 +518,7 @@ export default function Workspace({ session, profile }) {
           {mainView === "clientsList" && (
             <ClientsList
               filtered={filtered}
+              allClients={clients}
               products={products}
               companiesById={companiesById}
               onSelect={selectClient}

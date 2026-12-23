@@ -7,6 +7,7 @@ import {
   fetchHardware, insertHardware, updateHardware, deleteHardware, emptyHardware,
 } from "../../lib/productApi";
 import { fetchClients } from "../../lib/api";
+import { useTabIndicator } from "../../lib/motion";
 import FeatureInbox from "./FeatureInbox";
 import RoadmapBoard from "./RoadmapBoard";
 import ChangelogPanel from "./ChangelogPanel";
@@ -17,6 +18,7 @@ import { SkeletonLine, SkeletonBlock } from "../Skeleton";
 
 export default function ProductWorkspace({ session, initialTab }) {
   const [tab, setTab] = useState(initialTab || "inbox"); // inbox | roadmap | changelog | hardware
+  const tabsRef = useTabIndicator();
   const [features, setFeatures] = useState(null);
   const [releases, setReleases] = useState(null);
   const [hardware, setHardware] = useState(null);
@@ -154,7 +156,7 @@ export default function ProductWorkspace({ session, initialTab }) {
   return (
     <>
       <div className="main-inner" style={{ paddingBottom: 0 }}>
-        <div className="tabs">
+        <div className="tabs tab-track" ref={tabsRef}>
           <button className={"tab-btn" + (tab === "inbox" ? " active" : "")} onClick={() => setTab("inbox")}>
             <Inbox size={14} /> Inbox
           </button>

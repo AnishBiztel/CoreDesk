@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Collapse from "./Collapse";
 import {
   askAgent, markdownToHtml, markdownToWordBlob, gmailComposeUrl, logAssistantAudit, lockSolutionSection, syncKnowledge, readAttachment,
   addLesson, saveExample, recordCorrection, sendFeedback,
@@ -745,10 +746,10 @@ function CitedAnswer({ text, sources, lookedAt, clientsById, onOpenClient }) {
       {sources?.length > 0 && (
         <div className="as-sources">
           <button type="button" className="as-sources-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-            <ChevronDown size={14} style={{ transform: open ? "none" : "rotate(-90deg)" }} />
+            <ChevronDown size={14} className={"chev-src" + (open ? " is-open" : "")} />
             Sources · {sources.length} cited{lookedAt > sources.length ? ` of ${lookedAt} looked at` : ""}
           </button>
-          {open && (
+          <Collapse open={open}>
             <ol className="as-sources-list" ref={listRef}>
               {sources.map((s, i) => {
                 const client = s.client_id && clientsById[s.client_id];
@@ -771,7 +772,7 @@ function CitedAnswer({ text, sources, lookedAt, clientsById, onOpenClient }) {
                 );
               })}
             </ol>
-          )}
+          </Collapse>
         </div>
       )}
     </>

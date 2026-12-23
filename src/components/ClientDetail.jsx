@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import {
-  Plus, ChevronRight, ChevronDown, Trash2, Check, Download, X, Calendar,
+  Plus, ChevronRight, Trash2, Check, Download, X, Calendar,
   LayoutGrid, ClipboardTaskList, FileText, TaskList, LifeBuoy, Attach, History,
   Building, NumberSymbol, ArrowRouting, Flag, BuildingFactory, Person, MessageCircle, ColorIcon, Box, Cpu,
 } from "../lib/icons";
@@ -20,6 +20,8 @@ import PropertyRow from "./PropertyRow";
 import StageTrack from "./StageTrack";
 import OverflowMenu from "./OverflowMenu";
 import { exportToExcel } from "../lib/excel";
+import Collapse, { Chevron } from "./Collapse";
+import { useTabIndicator } from "../lib/motion";
 
 function openPicker(ref) {
   const el = ref.current;
@@ -136,6 +138,7 @@ export default function ClientDetail({
   }, [forceTab, client.id]);
   const [expandedSpec, setExpandedSpec] = useState(null);
   const [expandedGathering, setExpandedGathering] = useState(null);
+  const tabsRef = useTabIndicator();
   const [showResolved, setShowResolved] = useState(false);
   const nextActionDateRef = useRef(null);
   const confirmDialog = useConfirm();
@@ -256,6 +259,7 @@ export default function ClientDetail({
         </div>
 
         <StageTrack
+          key={c.id}
           stages={STAGES}
           currentIndex={currentIdx}
           churned={c.churned}
@@ -263,7 +267,7 @@ export default function ClientDetail({
         />
 
         <div className="rec-main">
-            <div className="dp-tabs">
+            <div className="dp-tabs tab-track" ref={tabsRef}>
               <button className={"dp-tab" + (tab === "overview" ? " active" : "")} onClick={() => setTab("overview")}><LayoutGrid size={16} />Overview</button>
               <button className={"dp-tab" + (tab === "gathering" ? " active" : "")} onClick={() => setTab("gathering")}>
                 <ClipboardTaskList size={16} />Gathering{gatheringItems.length > 0 ? ` ${gatheringAnswered}/${gatheringItems.length}` : ""}
@@ -502,7 +506,7 @@ export default function ClientDetail({
                         </button>
                       </div>
                       <div className="gtd-progress-wrap">
-                        <div className="gtd-progress-bar"><div className="gtd-progress-fill" style={{ width: pct + "%" }} /></div>
+                        <div className="gtd-progress-bar"><div className="gtd-progress-fill" style={{ transform: `scaleX(${pct / 100})` }} /></div>
                         <div className="gtd-progress-label">{gatheringAnswered} of {items.length} answered ({pct}%)</div>
                       </div>
                       <button className="btn btn-ghost btn-dashed" style={{ width: "100%", justifyContent: "center" }} onClick={() => addGatheringQuestion(c.id)}><Plus size={14} /> Add question</button>
@@ -515,7 +519,7 @@ export default function ClientDetail({
                             <div className="spec-card" key={item.id}>
                               <div className="spec-card-head" onClick={() => setExpandedGathering(open ? null : item.id)}>
                                 <div className="spec-card-title">
-                                  {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                                  <Chevron open={open} icon={ChevronRight} />
                                   <span>{item.question || "Untitled question"}</span>
                                 </div>
                                 <div className="spec-card-head-right">
@@ -531,7 +535,7 @@ export default function ClientDetail({
                                   </button>
                                 </div>
                               </div>
-                              {open && (
+                              <Collapse open={open}>
                                 <div className="spec-body">
                                   <div>
                                     <div className="field-label">Question</div>
@@ -542,7 +546,7 @@ export default function ClientDetail({
                                     <DebouncedField as="textarea" value={item.answer} onCommit={(v) => updateGatheringItem(c.id, item.id, { answer: v })} onKeyDown={handleEnterSave} />
                                   </div>
                                 </div>
-                              )}
+                              </Collapse>
                             </div>
                           );
                         })}
@@ -564,7 +568,7 @@ export default function ClientDetail({
                     <div className="spec-card" key={spec.id}>
                       <div className="spec-card-head" onClick={() => setExpandedSpec(open ? null : spec.id)}>
                         <div className="spec-card-title">
-                          {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                          <Chevron open={open} icon={ChevronRight} />
                           <span>{spec.problem ? spec.problem.slice(0, 60) + (spec.problem.length > 60 ? "…" : "") : "Untitled spec"}</span>
                         </div>
                         <div className="spec-card-head-right">
@@ -580,7 +584,7 @@ export default function ClientDetail({
                           </button>
                         </div>
                       </div>
-                      {open && (
+                      <Collapse open={open}>
                         <div className="spec-body">
                           <div>
                             <div className="field-label">Problem statement</div>
@@ -607,7 +611,7 @@ export default function ClientDetail({
                           </div>
                           <CommentThread clientId={c.id} targetType="spec" targetId={spec.id} userEmail={userEmail} canDelete={isAdmin} />
                         </div>
-                      )}
+                      </Collapse>
                     </div>
                   );
                 })}
@@ -623,7 +627,7 @@ export default function ClientDetail({
                     <>
                       <div className="section-title">Go-To-Deployment — end-to-end rollout checklist</div>
                       <div className="gtd-progress-wrap">
-                        <div className="gtd-progress-bar"><div className="gtd-progress-fill" style={{ width: pct + "%" }} /></div>
+                        <div className="gtd-progress-bar"><div className="gtd-progress-fill" style={{ transform: `scaleX(${pct / 100})` }} /></div>
                         <div className="gtd-progress-label">{gtdDone} of {steps.length} steps complete ({pct}%)</div>
                       </div>
                       {steps.map((step) => (

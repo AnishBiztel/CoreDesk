@@ -1,0 +1,17 @@
+/* Layout for the dev-only /motion gallery. Not loaded by the app itself. */
+.md-page { min-height: 100vh; overflow-y: auto; padding: 28px 32px 60px; background: var(--bg); color: var(--ink); font-family: var(--font); }
+.md-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+.md-title { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+.md-head-actions { display: flex; align-items: center; gap: 14px; }
+.md-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.md-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; align-items: start; }
+.md-card { padding: 16px 18px; }
+.md-card-head { margin-bottom: 14px; }
+.md-note { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+.md-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.md-error { color: var(--red); font-size: 12px; margin-top: 6px; }
+.md-tab-body { font-size: 13px; color: var(--muted); padding: 4px 0 2px; }
+.md-load-box { min-height: 92px; display: flex; flex-direction: column; gap: 8px; }
+.md-chat { display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
+.md-drawer { padding: 22px; }
+.md-drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 15px; }

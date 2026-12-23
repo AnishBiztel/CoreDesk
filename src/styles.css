@@ -97,12 +97,11 @@ input, textarea, select {
   font-weight: 500;
   padding: 8px 13px;
   cursor: pointer;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  transition: background-color var(--duration-quick) var(--ease-standard), border-color var(--duration-quick) var(--ease-standard), box-shadow var(--duration-quick) var(--ease-standard);
   white-space: nowrap;
 }
-.btn:hover { background: var(--panel-4); border-color: var(--line-bright); transform: translateY(-1px); }
-.btn:active { transform: translateY(0); }
-.btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+.btn:hover { background: var(--panel-4); border-color: var(--line-bright); }
+.btn:disabled { opacity: 0.5; cursor: default; }
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -114,12 +113,12 @@ input, textarea, select {
 .btn-danger { color: var(--red); }
 .btn-danger:hover { background: var(--red-soft); border-color: var(--red); }
 .btn-ghost { background: none; border-color: transparent; color: var(--muted); }
-.btn-ghost:hover { background: var(--panel-2); color: var(--ink); transform: none; }
+.btn-ghost:hover { background: var(--panel-2); color: var(--ink); }
 .btn-sm { padding: 5px 9px; font-size: 12px; }
 .icon-btn {
   border: none; background: none; cursor: pointer; color: var(--muted-2);
   padding: 5px; display: inline-flex; align-items: center; border-radius: var(--radius-sm);
-  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+  transition: background-color var(--duration-quick) var(--ease-standard), color var(--duration-quick) var(--ease-standard);
 }
 .icon-btn:hover { color: var(--ink); background: var(--panel-3); }
 .icon-btn.danger:hover { color: var(--red); background: var(--red-soft); }
@@ -139,7 +138,7 @@ input, textarea, select {
   color: var(--ink);
   outline: none;
   font-family: var(--font);
-  transition: border-color 0.12s ease;
+  transition: border-color var(--duration-quick) var(--ease-standard);
 }
 .input::placeholder { color: var(--muted-2); }
 .input:focus { border-color: var(--accent); }
@@ -230,7 +229,7 @@ select.input option, select option { background: var(--panel-2); color: var(--in
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px;
   border-radius: var(--radius-sm); border: 1px solid transparent; background: none;
   color: var(--muted); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer;
-  font-family: var(--font); transition: background 0.15s var(--ease), color 0.15s var(--ease), border-color 0.15s var(--ease); white-space: nowrap;
+  font-family: var(--font); transition: background-color var(--duration-quick) var(--ease-standard), color var(--duration-quick) var(--ease-standard), border-color var(--duration-quick) var(--ease-standard); white-space: nowrap;
 }
 .navrail-item:hover { background: var(--panel-2); color: var(--ink); }
 .navrail-item.active { background: var(--panel-3); border-color: transparent; color: var(--ink); font-weight: 600; }
@@ -363,17 +362,11 @@ select.input option, select option { background: var(--panel-2); color: var(--in
 .drawer-overlay {
   position: fixed; inset: 0; background: rgba(3, 4, 6, 0.55);
   display: flex; justify-content: flex-end; z-index: 940;
-  animation: overlay-fade 0.15s var(--ease);
 }
 .drawer-panel {
   position: relative; width: 760px; max-width: 94vw; height: 100%;
   background: var(--bg); border-left: 1px solid var(--line-bright);
   box-shadow: var(--shadow-2); overflow-y: auto;
-  animation: drawer-slide-in 0.22s var(--ease);
-}
-@keyframes drawer-slide-in {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
 }
 @media (max-width: 860px) {
   .drawer-panel { width: 100vw; max-width: 100vw; }
@@ -554,7 +547,7 @@ select.input option, select option { background: var(--panel-2); color: var(--in
 .kanban-cards { display: flex; flex-direction: column; gap: 8px; min-height: 40px; }
 .kanban-card {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 12px; cursor: pointer; transition: border-color 0.12s ease;
+  padding: 12px; cursor: pointer; transition: border-color var(--duration-quick) var(--ease-standard);
 }
 .kanban-card:hover { border-color: var(--muted-2); }
 .kanban-card-name { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
@@ -726,12 +719,11 @@ select.input option, select option { background: var(--panel-2); color: var(--in
   width: auto; padding: 4px 8px; font-size: 10.5px; font-weight: 600; color: white;
   border: none; border-radius: var(--radius-pill); font-family: var(--mono); cursor: pointer;
   box-shadow: 0 0 10px -3px rgba(0,0,0,0.7);
-  transition: transform 0.15s var(--ease);
 }
-.status-pill-select:hover { transform: translateY(-1px); }
+
 .gtd-progress-wrap { margin-bottom: 18px; }
 .gtd-progress-bar { height: 6px; background: var(--panel-3); border-radius: var(--radius-xs); overflow: hidden; }
-.gtd-progress-fill { height: 100%; background: var(--accent); transition: width 0.2s; }
+.gtd-progress-fill { height: 100%; background: var(--accent); }
 .gtd-progress-label { font-size: 11px; color: var(--muted); margin-top: 7px; }
 .gtd-step { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
 
@@ -819,12 +811,7 @@ select.input option, select option { background: var(--panel-2); color: var(--in
 .skeleton {
   background: linear-gradient(100deg, var(--panel-2) 30%, var(--panel-4) 50%, var(--panel-2) 70%);
   background-size: 300% 100%;
-  animation: skeleton-shimmer 1.6s ease-in-out infinite;
   border-radius: var(--radius-sm);
-}
-@keyframes skeleton-shimmer {
-  0% { background-position: 140% 0; }
-  100% { background-position: -40% 0; }
 }
 .skeleton-line { height: 12px; margin-bottom: 8px; }
 .skeleton-block { height: 60px; }
@@ -844,16 +831,6 @@ select.input option, select option { background: var(--panel-2); color: var(--in
   background: var(--panel-3); border: 1px solid var(--line-bright); border-radius: var(--radius);
   padding: 12px 14px; box-shadow: var(--shadow-2);
   display: flex; align-items: flex-start; gap: 10px;
-  animation: toast-in 0.22s var(--ease);
-}
-.toast.leaving { animation: toast-out 0.18s var(--ease) forwards; }
-@keyframes toast-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes toast-out {
-  from { opacity: 1; transform: translateY(0) scale(1); }
-  to { opacity: 0; transform: translateY(6px) scale(0.97); }
 }
 .toast-icon { flex-shrink: 0; margin-top: 1px; }
 .toast-icon.error { color: var(--red); }
@@ -872,18 +849,11 @@ select.input option, select option { background: var(--panel-2); color: var(--in
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(3, 4, 6, 0.65); backdrop-filter: blur(3px);
   display: flex; align-items: center; justify-content: center; z-index: 960;
-  animation: overlay-fade 0.15s var(--ease);
   padding: 20px;
 }
-@keyframes overlay-fade { from { opacity: 0; } to { opacity: 1; } }
 .modal-card {
   background: var(--panel-2); border: 1px solid var(--line-bright); border-radius: var(--radius-lg);
   padding: 22px; width: 380px; max-width: 100%; box-shadow: var(--shadow-2);
-  animation: modal-pop 0.2s var(--ease);
-}
-@keyframes modal-pop {
-  from { opacity: 0; transform: scale(0.94) translateY(6px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
 }
 .modal-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
 .modal-body { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 20px; }
@@ -891,10 +861,9 @@ select.input option, select option { background: var(--panel-2); color: var(--in
 
 /* ---------- Card hover polish ---------- */
 .kanban-card, .spec-card, .client-item, .card.settings-card, .trash-row {
-  transition: border-color 0.15s var(--ease), transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  transition: border-color var(--duration-quick) var(--ease-standard), box-shadow var(--duration-quick) var(--ease-standard);
 }
-.kanban-card:hover { border-color: var(--line-bright); transform: translateY(-1px); box-shadow: var(--shadow-1); }
-.data-table tr { transition: background 0.12s var(--ease); }
+.kanban-card:hover { border-color: var(--line-bright); box-shadow: var(--shadow-1); }
 
 /* =========================================================
    CoreDesk — Enterprise SaaS visual system
@@ -938,7 +907,7 @@ body {
   background: var(--bg);
 }
 
-button, input, textarea, select { transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, color .18s ease, transform .18s ease; }
+button, input, textarea, select { transition: border-color var(--duration-quick) var(--ease-standard), background-color var(--duration-quick) var(--ease-standard), box-shadow var(--duration-quick) var(--ease-standard), color var(--duration-quick) var(--ease-standard); }
 
 /* Shell */
 .navrail {
@@ -1186,15 +1155,15 @@ button, input, textarea, select { transition: border-color .18s ease, background
   line-height: 1.5;
 }
 .project-status-list { display:flex; flex-direction:column; gap:5px; min-width:0; }
-.project-status-row { display:grid; grid-template-columns:145px minmax(100px,1fr) 34px 42px 18px; align-items:center; gap:10px; width:100%; padding:9px 8px; border:1px solid transparent; border-radius: var(--radius-sm); background:transparent; color:var(--ink); cursor:default; text-align:left; font-family:var(--font); transition:background .15s var(--ease), border-color .15s var(--ease), transform .15s var(--ease); }
+.project-status-row { display:grid; grid-template-columns:145px minmax(100px,1fr) 34px 42px 18px; align-items:center; gap:10px; width:100%; padding:9px 8px; border:1px solid transparent; border-radius: var(--radius-sm); background:transparent; color:var(--ink); cursor:default; text-align:left; font-family:var(--font); transition:background-color var(--duration-quick) var(--ease-standard), border-color var(--duration-quick) var(--ease-standard); }
 .project-status-row:hover { background:color-mix(in srgb, var(--ink) 5%, transparent); border-color:var(--line-bright); transform:translateX(2px); }
 .project-status-row-label { display:flex; align-items:center; gap:8px; min-width:0; font-size:11.5px; font-weight:600; }
 .project-status-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
 .project-status-row-bar { height:6px; border-radius: var(--radius-pill); background:var(--panel-3); overflow:hidden; }
-.project-status-row-bar span { display:block; height:100%; border-radius:inherit; min-width:0; transition:width .35s var(--ease); }
+.project-status-row-bar span { display:block; height:100%; border-radius:inherit; min-width:0; }
 .project-status-count { color:var(--ink); font:700 12px var(--mono); text-align:right; }
 .project-status-percent { color:var(--muted-2); font:500 10px var(--mono); text-align:right; }
-.project-status-arrow { color:var(--muted-2); transition:color .15s ease, transform .15s ease; }
+.project-status-arrow { color:var(--muted-2); transition:color var(--duration-quick) var(--ease-standard), transform var(--duration-prompt) var(--ease-standard); }
 .project-status-row:hover .project-status-arrow { color:var(--ink); transform:translate(1px,-1px); }
 .project-status-footer { display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-top:13px; padding-top:11px; border-top:1px solid var(--line-soft); color:var(--muted-2); font:500 12px var(--mono); }
 .project-status-head-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
@@ -1236,7 +1205,7 @@ button, input, textarea, select { transition: border-color .18s ease, background
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
-  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+  transition: background-color var(--duration-quick) var(--ease-standard), border-color var(--duration-quick) var(--ease-standard);
 }
 .theme-toggle:hover { border-color: var(--accent); }
 .theme-toggle-icon {
@@ -1251,7 +1220,7 @@ button, input, textarea, select { transition: border-color .18s ease, background
   width: 22px; height: 22px; border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 2px 6px rgba(0,0,0,0.35);
-  transition: transform 0.22s var(--ease), background 0.22s var(--ease);
+  transition: transform var(--duration-prompt) var(--ease-standard), background-color var(--duration-prompt) var(--ease-standard);
 }
 [data-theme="light"] .theme-toggle-knob { transform: translateX(24px); background: var(--amber); }
 
@@ -1643,7 +1612,7 @@ button, input, textarea, select { transition: border-color .18s ease, background
 .dp-btn-primary {
   height: 34px; padding: 0 16px; border: none; border-radius: var(--radius-sm);
   font-size: 13px; font-weight: 500; font-family: var(--font); cursor: pointer;
-  background: var(--ink); color: var(--bg); transition: opacity 0.15s var(--ease);
+  background: var(--ink); color: var(--bg); transition: opacity var(--duration-quick) var(--ease-standard);
 }
 .dp-btn-primary:hover { opacity: 0.85; }
 
@@ -1838,7 +1807,7 @@ button, input, textarea, select { transition: border-color .18s ease, background
 .font-toggle-opt {
   border: none; background: none; color: var(--muted); font-family: var(--font);
   font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: var(--radius-pill);
-  cursor: pointer; transition: background 0.15s var(--ease), color 0.15s var(--ease);
+  cursor: pointer; transition: background-color var(--duration-quick) var(--ease-standard), color var(--duration-quick) var(--ease-standard);
 }
 .font-toggle-opt:hover { color: var(--ink); }
 .font-toggle-opt.active { background: var(--accent); color: #fff; }
@@ -2242,10 +2211,8 @@ html[data-font="system-bold"] th {
 
 .as-error { border: 1px solid color-mix(in srgb, var(--red) 40%, var(--line)); background: color-mix(in srgb, var(--red) 7%, var(--panel)); border-radius: 6px; padding: 12px 14px; font-size: 13px; color: var(--ink); display: flex; flex-direction: column; gap: 4px; }
 .as-thinking { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
-.as-thinking span { width: 6px; height: 6px; border-radius: 50%; background: var(--btn-primary); animation: as-dot 1s infinite ease-in-out; }
-.as-thinking span:nth-child(2) { animation-delay: .15s; } .as-thinking span:nth-child(3) { animation-delay: .3s; margin-right: 6px; }
-@keyframes as-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .as-thinking span { animation: none; opacity: .7; } }
+.as-thinking span { width: 6px; height: 6px; border-radius: 50%; background: var(--btn-primary); }
+.as-thinking span:nth-child(3) { margin-right: 6px; }
 
 .as-card { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
 .as-card.is-dismissed { opacity: .55; }

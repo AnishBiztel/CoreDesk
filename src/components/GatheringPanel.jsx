@@ -126,7 +126,7 @@ export default function GatheringPanel({ clientName, items, onAdd, onUpdate, onD
         <div className="gq-progress-pct">{pct}%</div>
       </div>
       <div className="gtd-progress-bar" style={{ marginBottom: 14 }}>
-        <div className="gtd-progress-fill" style={{ width: pct + "%" }} />
+        <div className="gtd-progress-fill" style={{ transform: `scaleX(${pct / 100})` }} />
       </div>
 
       <div className="gq-filters">

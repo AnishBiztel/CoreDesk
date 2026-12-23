@@ -93,7 +93,7 @@ function Bars({ rows, onClick, empty = "Nothing in this period." }) {
         <div key={r.label} className={"ad-bar-row" + (onClick ? " is-link" : "")} title={`${r.label}: ${r.count}`}
           onClick={onClick ? () => onClick(r.label) : undefined}>
           <span className="ad-bar-label">{r.label}</span>
-          <span className="ad-bar-track"><span style={{ width: `${(r.count / max) * 100}%` }} /></span>
+          <span className="ad-bar-track"><span style={{ transform: `scaleX(${max ? r.count / max : 0})` }} /></span>
           <span className="ad-bar-value">{r.count}</span>
         </div>
       ))}

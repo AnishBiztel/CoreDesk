@@ -1,0 +1,224 @@
+/* =========================================================
+   CoreDesk motion system (Layout2)
+   Quick, subtle, functional. Motion explains a change; it never decorates.
+   - Only transform and opacity animate (plus colour on hover).
+   - Enter with --ease-out, leave with --ease-in; exits are faster.
+   - Enter animations use fill-mode "backwards" so nothing keeps a transform
+     or opacity layer after it finishes.
+   - <html data-motion="reduce"> (OS setting or the demo toggle) zeroes every
+     duration and travel distance. See src/lib/motion.js.
+   ========================================================= */
+
+:root {
+  /* Durations */
+  --duration-instant: 0ms;      /* state flips with no visual travel */
+  --duration-immediate: 50ms;   /* press feedback */
+  --duration-quick: 100ms;      /* hover, focus, colour changes, menu exit */
+  --duration-fade: 150ms;       /* tab content, page change, toast and row exit */
+  --duration-prompt: 200ms;     /* dropdowns, tabs, toasts, accordions */
+  --duration-fill: 300ms;       /* stage path fill */
+  --duration-slow: 400ms;       /* modals, panels */
+  --duration-saved: 1000ms;     /* inline save confirmation */
+  --duration-flash: 1500ms;     /* added / edited row tint */
+  --duration-shimmer: 1600ms;   /* skeleton loop */
+  --duration-spin: 800ms;       /* button spinner loop */
+  --duration-pulse: 900ms;      /* thinking dots loop */
+  --duration-paused: 3200ms;
+  --duration-toast: 4800ms;     /* success toast auto-dismiss */
+  --delay-tooltip: 300ms;
+  --delay-loading: 300ms;       /* loads shorter than this show nothing */
+
+  /* Easing */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease: var(--ease-standard);
+
+  /* Travel distances (all 0 under reduced motion) */
+  --travel-rise: 8px;
+  --travel-menu: -4px;
+  --travel-modal: 16px;
+  --travel-row: -8px;
+  --travel-toast: -100%;
+  --travel-panel: 100%;
+
+  /* Tints */
+  --flash-tint: color-mix(in srgb, var(--accent) 16%, transparent);
+  --saved-tint: color-mix(in srgb, var(--green) 20%, transparent);
+  --press-shade: color-mix(in srgb, var(--ink) 10%, var(--panel-4));
+}
+
+/* ---------- Reduced motion ---------- */
+:root[data-motion="reduce"] {
+  --duration-immediate: 0ms; --duration-quick: 0ms; --duration-fade: 0ms; --duration-prompt: 0ms;
+  --duration-fill: 0ms; --duration-slow: 0ms; --duration-saved: 0ms; --duration-flash: 0ms;
+  --travel-rise: 0px; --travel-menu: 0px; --travel-modal: 0px; --travel-row: 0px; --travel-toast: 0px; --travel-panel: 0px;
+}
+:root[data-motion="reduce"] .skeleton,
+:root[data-motion="reduce"] .as-thinking span,
+:root[data-motion="reduce"] .sf-path-item.just-done::before,
+:root[data-motion="reduce"] .anim-flash,
+:root[data-motion="reduce"] .anim-flash > td,
+:root[data-motion="reduce"] .anim-row-new,
+:root[data-motion="reduce"] .anim-row-new > td,
+:root[data-motion="reduce"] .is-saved { animation: none !important; }
+:root[data-motion="reduce"] .as-thinking span { opacity: 0.7; }
+
+/* ---------- Keyframes ---------- */
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(var(--travel-rise)); } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(var(--travel-menu)); } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(var(--travel-modal)); } }
+@keyframes modal-out { to { opacity: 0; transform: translateY(calc(var(--travel-modal) / 2)); } }
+@keyframes slide-in-right { from { transform: translateX(var(--travel-panel)); } }
+@keyframes slide-out-right { to { transform: translateX(var(--travel-panel)); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(var(--travel-toast)); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(calc(var(--travel-toast) / 2)); } }
+@keyframes row-in { from { opacity: 0; transform: translateY(var(--travel-row)); } }
+@keyframes row-flash { from { background-color: var(--flash-tint); } }
+@keyframes saved-flash { from { background-color: var(--saved-tint); } }
+@keyframes path-fill { from { transform: scaleX(0); } }
+@keyframes collapse-open { from { grid-template-rows: 0fr; } }
+@keyframes collapse-close { to { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes shimmer { 0% { background-position: 140% 0; } 100% { background-position: -40% 0; } }
+@keyframes dot-pulse { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Utility classes ---------- */
+.anim-enter { animation: rise-in var(--duration-prompt) var(--ease-out) backwards; }
+.anim-exit { animation: fade-out var(--duration-quick) var(--ease-in) forwards; pointer-events: none; }
+.anim-fade { animation: fade-in var(--duration-fade) var(--ease-out) backwards; }
+.anim-flash, .anim-flash > td { animation: row-flash var(--duration-flash) var(--ease-out); }
+/* Table rows animate their cells: transforms on <tr> are unreliable across browsers. */
+.anim-row-new > td, div.anim-row-new {
+  animation: row-in var(--duration-prompt) var(--ease-out) backwards, row-flash var(--duration-flash) var(--ease-out);
+}
+.anim-row-leaving > td, div.anim-row-leaving { animation: fade-out var(--duration-fade) var(--ease-in) forwards; }
+.anim-row-leaving { pointer-events: none; }
+
+/* ---------- Buttons ---------- */
+.btn, .icon-btn, .dp-btn-primary, .tab-btn, .dp-tab, .navrail-item, .font-toggle-opt, .dp-overflow-item, .as-doc-tabs button {
+  transition: background-color var(--duration-quick) var(--ease-standard), border-color var(--duration-quick) var(--ease-standard),
+    color var(--duration-quick) var(--ease-standard), box-shadow var(--duration-quick) var(--ease-standard), opacity var(--duration-quick) var(--ease-standard);
+}
+.btn:hover, .btn:active { transform: none; }
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled) { background-color: var(--press-shade); transition-duration: var(--duration-immediate); }
+.btn-primary:active:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 82%, #000); border-color: color-mix(in srgb, var(--accent) 82%, #000); }
+.btn-ghost:active:not(:disabled) { background-color: var(--panel-3); }
+
+/* Loading: the label fades out, a 16px spinner fades in, the width never changes. */
+.btn.is-loading { position: relative; color: transparent !important; pointer-events: none; --spin-color: var(--ink); }
+.btn-primary.is-loading { --spin-color: #fff; }
+.btn.is-loading .cd-icon, .btn.is-loading svg, .btn.is-loading img { opacity: 0; }
+.btn.is-loading::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; box-sizing: border-box;
+  border: 2px solid var(--spin-color); border-right-color: transparent; border-radius: 50%;
+  animation: spin var(--duration-spin) linear infinite, fade-in var(--duration-quick) var(--ease-out) backwards;
+}
+
+/* ---------- Inputs ---------- */
+.input, textarea.input, select.input, .dp-prop-input {
+  transition: border-color var(--duration-quick) var(--ease-standard), box-shadow var(--duration-quick) var(--ease-standard),
+    background-color var(--duration-quick) var(--ease-standard);
+}
+.alert-error, .cal-error, .as-kb-err, .field-error { animation: drop-in var(--duration-prompt) var(--ease-out) backwards; }
+
+/* Inline save: a brief pale-green background and a small check, then it settles. */
+.is-saved {
+  animation: saved-flash var(--duration-saved) var(--ease-out);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%232E844A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-size: 14px 14px; background-position: right 8px top 9px;
+}
+
+/* ---------- Dropdowns and menus ---------- */
+.dp-overflow-menu { transform-origin: top right; animation: drop-in var(--duration-prompt) var(--ease-out) backwards; }
+.dp-overflow-menu.is-exiting { animation: fade-out var(--duration-quick) var(--ease-in) forwards; pointer-events: none; }
+
+/* ---------- Tooltips (TooltipLayer turns every title="" into one) ---------- */
+.cd-tooltip {
+  position: fixed; z-index: 2000; max-width: 280px; padding: 5px 8px; border-radius: var(--radius-sm);
+  background: var(--ink); color: var(--bg); font-size: 12px; line-height: 1.4; font-family: var(--font);
+  white-space: pre-line; pointer-events: none; box-shadow: var(--shadow-1);
+  animation: fade-in var(--duration-quick) var(--ease-out) backwards;
+}
+
+/* ---------- Tabs: one 3px bar slides to the active tab ---------- */
+.tab-track { position: relative; }
+.tab-track::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 1px; height: 3px; background: var(--accent);
+  transform-origin: 0 0; transform: translateX(var(--tab-x, 0)) scaleX(var(--tab-w, 0)); pointer-events: none;
+}
+.tab-track.is-ready::after { transition: transform var(--duration-prompt) var(--ease-standard); }
+.tab-track > .dp-tab, .tab-track > .tab-btn,
+.tab-track > .dp-tab.active, .tab-track > .tab-btn.active { border-bottom-color: transparent; }
+/* Tab content cross-fades; panels mount fresh on every switch. */
+.dp-tabs ~ * { animation: fade-in var(--duration-fade) var(--ease-out) backwards; }
+
+/* ---------- Page changes ---------- */
+.main > * { animation: fade-in var(--duration-fade) var(--ease-out) backwards; }
+
+/* ---------- Stage path ---------- */
+.sf-path-item { transition: background-color var(--duration-prompt) var(--ease-standard), color var(--duration-prompt) var(--ease-standard); }
+.sf-path-item > * { position: relative; z-index: 1; }
+.sf-path-item.just-done { background: var(--panel-3); color: #fff; }
+.sf-path-item.just-done::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; background: var(--green);
+  transform-origin: left center; animation: path-fill var(--duration-fill) var(--ease-out) backwards;
+}
+.sf-path-item.just-done .sf-path-check { animation: fade-in var(--duration-quick) var(--ease-out) var(--duration-fill) backwards; }
+.sf-path-item.just-current { transition-delay: var(--duration-fill); }
+
+/* ---------- Modals ---------- */
+/* Only the backdrop fades; the dialog animates on its own, so it is never see-through over the page. */
+.modal-overlay, .drawer-overlay { background: transparent; backdrop-filter: none; }
+.modal-overlay::before, .drawer-overlay::before {
+  content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5);
+  animation: fade-in var(--duration-slow) var(--ease-out) backwards;
+}
+.modal-overlay.is-exiting, .drawer-overlay.is-exiting { pointer-events: none; }
+.modal-overlay.is-exiting::before, .drawer-overlay.is-exiting::before { animation: fade-out var(--duration-prompt) var(--ease-in) forwards; }
+.modal-card { position: relative; z-index: 1; animation: modal-in var(--duration-slow) var(--ease-out) backwards; }
+.modal-overlay.is-exiting .modal-card { animation: modal-out var(--duration-prompt) var(--ease-in) forwards; }
+
+/* ---------- Side panels / drawers ---------- */
+.drawer-panel { z-index: 1; animation: slide-in-right var(--duration-slow) var(--ease-out) backwards; }
+.drawer-overlay.is-exiting .drawer-panel { animation: slide-out-right var(--duration-prompt) var(--ease-in) forwards; }
+
+/* ---------- Toasts: top right, slide down ---------- */
+.toast-viewport { top: 16px; bottom: auto; right: 16px; }
+.toast { animation: toast-in var(--duration-prompt) var(--ease-out) backwards; }
+.toast.leaving { animation: toast-out var(--duration-fade) var(--ease-in) forwards; pointer-events: none; }
+
+/* ---------- Accordions (Collapse component) ---------- */
+.collapse { display: grid; grid-template-rows: 1fr; animation: collapse-open var(--duration-prompt) var(--ease-out) backwards; }
+.collapse > .collapse-inner { min-height: 0; animation: drop-in var(--duration-prompt) var(--ease-out) backwards; }
+.collapse.is-animating > .collapse-inner, .collapse.is-exiting > .collapse-inner { overflow: hidden; }
+.collapse.is-exiting { animation: collapse-close var(--duration-fade) var(--ease-in) forwards; pointer-events: none; }
+.chev { transition: transform var(--duration-prompt) var(--ease-standard); }
+.chev.is-open { transform: rotate(90deg); }
+
+/* ---------- Tables and lists ---------- */
+.data-table td, .activity-row, .cs-item { transition: background-color var(--duration-quick) var(--ease-standard); }
+
+/* ---------- Loading ---------- */
+.skeleton {
+  animation: shimmer var(--duration-shimmer) ease-in-out infinite, fade-in var(--duration-quick) var(--ease-out) var(--delay-loading) backwards;
+}
+
+/* ---------- Assistant chat ---------- */
+.as-msg { animation: rise-in var(--duration-prompt) var(--ease-out) backwards; }
+.as-step { animation: drop-in var(--duration-prompt) var(--ease-out) backwards; }
+.as-thinking span { animation: dot-pulse var(--duration-pulse) var(--ease-standard) infinite; }
+.as-thinking span:nth-child(2) { animation-delay: var(--duration-fade); }
+.as-thinking span:nth-child(3) { animation-delay: calc(var(--duration-fade) * 2); }
+.as-thinking span.as-elapsed { animation: none; }
+
+/* ---------- Progress bars: scaleX instead of width ---------- */
+.gtd-progress-fill, .project-status-row-bar > span, .ad-bar-track > span {
+  width: 100% !important; transform-origin: left center;
+  transition: transform var(--duration-prompt) var(--ease-standard);
+}
+/* Assistant "Sources" toggle: down when open, right when closed. */
+.chev-src { transition: transform var(--duration-prompt) var(--ease-standard); transform: rotate(-90deg); }
+.chev-src.is-open { transform: none; }
