@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Workbook } from "@fortune-sheet/react";
 import "@fortune-sheet/react/dist/index.css";
 import { locale } from "@fortune-sheet/core";
 import "../../lib/sheetFormulaFix"; // TRUE / FALSE in formulas
-import { Plus, Trash2, Download, Upload, Pencil } from "../../lib/icons";
+import { Plus, Trash2, Download, Upload, Pencil, Maximize, Minimize } from "../../lib/icons";
 import { listBomSheets, loadBomSheet, createBomSheet, saveBomSheet, deleteBomSheet } from "../../lib/bomSheetsApi";
 import { newTab, toStored, toWorkbook, toXlsx, fromXlsx } from "../../lib/sheetData";
 import { useToast } from "../Toast";
@@ -19,6 +19,8 @@ if (en?.fontarray?.[0] === "Times New Roman") en.fontarray[0] = "Arial";
 
 const LAST_KEY = "coredesk-bom-sheet";
 const SAVE_AFTER_MS = 1200;
+const MIN_GRID_HEIGHT = 360; // on short screens the page scrolls instead
+const FULL_PAD = 12; // space around the sheet in full screen
 const TOOLBAR = [
   "undo", "redo", "format-painter", "clear-format", "|",
   "currency-format", "percentage-format", "number-decrease", "number-increase", "format", "|",
@@ -42,7 +44,10 @@ export default function BomSheets({ clients }) {
   const [title, setTitle] = useState("");
   const [naming, setNaming] = useState(false); // "New sheet" asks for a name first
   const [newName, setNewName] = useState("");
+  const [full, setFull] = useState(false); // full screen: the sheet covers the whole screen
   const fileRef = useRef(null);
+  const rootRef = useRef(null);
+  const gridRef = useRef(null);
   // Save state lives in refs so a save started by a timer always sees the latest edit.
   const activeRef = useRef(null);
   const pending = useRef({}); // fields waiting to be saved: sheets / title / client_id
@@ -74,6 +79,74 @@ export default function BomSheets({ clients }) {
     window.addEventListener("beforeunload", onUnload);
     return () => { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("beforeunload", onUnload); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The sheet fills the page down to the bottom of the window (or of the screen, in full
+  // screen), on any screen size.
+  const hasSheet = !!active;
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    const main = grid?.closest(".main");
+    if (!grid || !main) return undefined;
+    let frame = 0;
+    const fit = () => {
+      let height;
+      if (full) {
+        height = Math.floor(window.innerHeight - grid.getBoundingClientRect().top - FULL_PAD);
+      } else {
+        const inner = grid.closest(".main-inner");
+        const gap = inner ? parseFloat(getComputedStyle(inner).paddingBottom) || 0 : 0;
+        const top = grid.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+        height = Math.floor(main.clientHeight - top - gap);
+      }
+      height = Math.max(MIN_GRID_HEIGHT, height);
+      if (Math.abs(height - grid.offsetHeight) < 2) return;
+      grid.style.height = `${height}px`;
+      // The sheet only redraws its grid when the window resizes, so tell it to.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+    };
+    fit();
+    const watcher = new ResizeObserver(fit); // window size, and the rows above the sheet wrapping
+    watcher.observe(main);
+    watcher.observe(grid.parentElement);
+    window.addEventListener("resize", fit);
+    return () => { watcher.disconnect(); window.removeEventListener("resize", fit); cancelAnimationFrame(frame); };
+  }, [hasSheet, full]);
+
+  // Full screen uses the browser's real full screen (hides the tabs and address bar too) when it
+  // can, and otherwise just covers the app. Esc leaves it either way.
+  useEffect(() => {
+    const onChange = () => setFull(!!rootRef.current && document.fullscreenElement === rootRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      if (rootRef.current && document.fullscreenElement === rootRef.current) document.exitFullscreen?.().catch(() => {});
+    };
+  }, []);
+  useEffect(() => {
+    if (!full || document.fullscreenElement) return undefined;
+    const onKey = (e) => { if (e.key === "Escape" && !gridRef.current?.contains(document.activeElement)) setFull(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [full]);
+
+  async function toggleFull() {
+    if (full) {
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+      setFull(false);
+      return;
+    }
+    const el = rootRef.current;
+    if (el?.requestFullscreen && document.fullscreenEnabled) {
+      try { await el.requestFullscreen(); return; } catch { /* not allowed here: cover the app instead */ }
+    }
+    setFull(true);
+  }
+
+  async function leaveFull() {
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    setFull(false);
+  }
 
   async function open(id) {
     await flush();
@@ -184,6 +257,7 @@ export default function BomSheets({ clients }) {
   async function remove() {
     const cur = activeRef.current;
     if (!cur) return;
+    await leaveFull(); // the confirm box can't show over the browser's full screen
     const ok = await confirmDialog(`Delete "${cur.title}"? This removes the sheet for everyone.`);
     if (!ok) return;
     clearTimeout(timer.current);
@@ -232,7 +306,7 @@ export default function BomSheets({ clients }) {
   const others = list.filter((r) => r.id !== active?.id);
 
   return (
-    <div className="bs">
+    <div className={"bs" + (full ? " is-full" : "")} ref={rootRef}>
       <input ref={fileRef} type="file" hidden accept=".xlsx,.xls,.ods,.csv" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
 
       <div className="bs-bar">
@@ -255,6 +329,11 @@ export default function BomSheets({ clients }) {
             <button className="btn btn-sm" onClick={() => { setNewName(""); setNaming(true); }}><Plus size={13} /> New sheet</button>
             <button className="btn btn-sm" onClick={() => fileRef.current?.click()} title="Open an Excel or Google Sheets file as a new sheet"><Upload size={13} /> Upload Excel</button>
             {active && <button className="btn btn-sm" onClick={download}><Download size={13} /> Download Excel</button>}
+            {active && (
+              <button className="btn btn-sm" onClick={toggleFull} aria-pressed={full} title={full ? "Back to the page (Esc)" : "Show the sheet on the whole screen"}>
+                {full ? <><Minimize size={13} /> Exit full screen</> : <><Maximize size={13} /> Full screen</>}
+              </button>
+            )}
           </>
         )}
       </div>
@@ -293,7 +372,7 @@ export default function BomSheets({ clients }) {
             </div>
           )}
 
-          <div className="bs-grid">
+          <div className="bs-grid" ref={gridRef}>
             <Workbook
               key={`${active.id}-${reloadKey}`}
               data={startData}

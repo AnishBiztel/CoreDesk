@@ -186,6 +186,12 @@ const P = {
 ],
 "panel_left_expand": [
 "M13.179 10.5L12.1805 11.3737C11.9727 11.5556 11.9516 11.8714 12.1335 12.0793C12.3153 12.2871 12.6312 12.3081 12.839 12.1263L14.839 10.3763C14.9475 10.2814 15.0098 10.1442 15.0098 10C15.0098 9.85583 14.9475 9.71866 14.839 9.62372L12.839 7.87372C12.6312 7.69188 12.3153 7.71294 12.1335 7.92075C11.9516 8.12857 11.9727 8.44445 12.1805 8.6263L13.1791 9.50001L9.5 9.50001C9.22386 9.50001 9 9.72387 9 10C9 10.2762 9.22386 10.5 9.5 10.5L13.179 10.5ZM2 14C2 15.1046 2.89543 16 4 16H16C17.1046 16 18 15.1046 18 14V6C18 4.89543 17.1046 4 16 4H4C2.89543 4 2 4.89543 2 6V14ZM8 15L8 5L16 5C16.5523 5 17 5.44771 17 6L17 14C17 14.5523 16.5523 15 16 15L8 15Z"
+],
+"full_screen_maximize": [
+"M3 5.25C3 4.01 4 3 5.25 3h1.87a.75.75 0 1 1 0 1.5H5.25a.75.75 0 0 0-.75.75v1.87a.75.75 0 1 1-1.5 0zm9.13-1.5c0-.41.34-.75.75-.75h1.87C15.99 3 17 4 17 5.25v1.87a.75.75 0 0 1-1.5 0V5.25a.75.75 0 0 0-.75-.75h-1.87a.75.75 0 0 1-.75-.75m-8.38 8.38c.41 0 .75.34.75.75v1.87c0 .41.34.75.75.75h1.87a.75.75 0 0 1 0 1.5H5.25C4.01 17 3 16 3 14.75v-1.87c0-.41.34-.75.75-.75m12.5 0c.41 0 .75.34.75.75v1.87c0 1.24-1 2.25-2.25 2.25h-1.87a.75.75 0 0 1 0-1.5h1.87c.41 0 .75-.34.75-.75v-1.87c0-.41.34-.75.75-.75"
+],
+"full_screen_minimize": [
+"M15 5.5a.5.5 0 0 1-.5-.5V2.75a.75.75 0 0 0-1.5 0V5c0 1.1.9 2 2 2h2.25a.75.75 0 0 0 0-1.5zM5.5 15a.5.5 0 0 0-.5-.5H2.75a.75.75 0 0 1 0-1.5H5a2 2 0 0 1 2 2v2.25a.75.75 0 0 1-1.5 0zm9 0c0-.28.22-.5.5-.5h2.25a.75.75 0 0 0 0-1.5H15a2 2 0 0 0-2 2v2.25a.75.75 0 0 0 1.5 0zm-9-10a.5.5 0 0 1-.5.5H2.75a.75.75 0 0 0 0 1.5H5a2 2 0 0 0 2-2V2.75a.75.75 0 0 0-1.5 0z"
 ]
 };
 
@@ -225,6 +231,8 @@ export const ChevronRight = makeIcon("chevron_right", "ChevronRight");
 export const Search = makeIcon("search", "Search");
 export const PanelLeftContract = makeIcon("panel_left_contract", "PanelLeftContract");
 export const PanelLeftExpand = makeIcon("panel_left_expand", "PanelLeftExpand");
+export const Maximize = makeIcon("full_screen_maximize", "Maximize");
+export const Minimize = makeIcon("full_screen_minimize", "Minimize");
 export const MoreHorizontal = makeIcon("more_horizontal", "MoreHorizontal");
 export const LogOut = makeIcon("sign_out", "LogOut");
 export const LayoutGrid = makeIcon("grid", "LayoutGrid");
