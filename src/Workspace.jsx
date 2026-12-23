@@ -493,7 +493,7 @@ export default function Workspace({ session, profile }) {
           {mainView === "settings" && (
             <Settings session={session} profile={profile} embedded onBack={() => setMainView("dashboard")} />
           )}
-          {mainView === "product" && <ProductWorkspace key={productInitialTab} session={session} initialTab={productInitialTab} />}
+          {mainView === "product" && <ProductWorkspace key={productInitialTab} session={session} initialTab={productInitialTab} products={products} productFilter={activeProductFilter} />}
           {mainView === "dashboard" && (
             <Dashboard
               allClients={productClients}

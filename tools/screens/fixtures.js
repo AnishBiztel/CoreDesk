@@ -26,7 +26,7 @@ const clients = [
   mk(2, { name: "Kestrel Auto Components", company_id: "co1", department_name: "Assembly", stage: "Discovery", contact: "S. Menon", next_action: "Site visit for assembly line", next_action_date: date(3), gathering: gathering(2), product_id: P2 }),
   mk(3, { name: "Sahyadri Pharma", company_id: "co2", department_name: "Packaging", stage: "Contract", priority: "High", contact: "Dr. A. Rao", industry: "Pharma", overview: "Blister pack completeness + label OCR.", next_action: "Legal review of MSA", next_action_date: date(-1), gtd: gtd(2), gathering: gathering(5),
     specs: [{ id: "s2", problem: "Missing tablet detection in blister", constraints: "GMP validation", scopeIn: "Line 3", scopeOut: "Line 1-2", status: "Approved", owner: "Chetak", updatedAt: day(-6) }] }),
-  mk(4, { name: "Northfield Foods", company_id: "co3", department_name: "Bottling", stage: "Deployed", industry: "Food & Beverage", contact: "M. D'Souza", gtd: gtd(9), gathering: gathering(5), next_action: "Monthly review call", next_action_date: date(6) }),
+  mk(4, { name: "Northfield Foods", company_id: "co3", department_name: "Bottling", stage: "Deployed", industry: "Food & Beverage", contact: "M. D'Souza, mdsouza@northfield.example", gtd: gtd(9), gathering: gathering(5), next_action: "Monthly review call", next_action_date: date(6) }),
   mk(5, { name: "Meridian Electronics", company_id: "co4", department_name: "PCB inspection", stage: "Live Support", industry: "Electronics", contact: "K. Iyer", gtd: gtd(9), gathering: gathering(5),
     issues: [{ id: "i3", text: "Model drift on new board revision", resolved: false, createdAt: day(-1) }] }),
   mk(6, { name: "Ostara Textiles", company_id: "co5", department_name: "Fabric QC", stage: "Lead", industry: "Textiles", contact: "", priority: "Low", next_action: "Intro call", next_action_date: date(2) }),
@@ -61,6 +61,13 @@ const SAMPLE_SHEET = [{
   ],
 }];
 
+// Roadmap ideas (deal values are in lakh) and the clients who asked for them.
+const fi = (id, title, status, o = {}) => ({
+  id, title, description: "", priority: "Medium", status, notes: "", release_id: null, created_by: U, created_at: day(-10), updated_at: day(-2),
+  product_id: P1, value_score: null, effort_score: null, owner_email: "", target_date: null, promise_client_id: null, promise_date: null, ...o,
+});
+const fr = (feature_id, client_id, deal_value, note = "") => ({ id: `${feature_id}-${client_id}`, feature_id, client_id, deal_value, note, created_by: U, created_at: day(-5) });
+
 export const FIXTURES = {
   profiles: [{ id: U, email: "demo@example.com", full_name: "Demo User", role: "admin", owner: true, created_at: day(-90) }, { id: "u3", email: "lead@example.com", role: "admin", owner: false, created_at: day(-85) }, { id: "u2", email: "teammate@example.com", role: "member", owner: false, created_at: day(-80) }],
   workspace_settings: [{ id: 1, gathering_questions: gq, gtd_steps: [], updated_at: day(-10) }],
@@ -76,11 +83,32 @@ export const FIXTURES = {
     { id: "e2", title: "Vantage sample collection", event_type: "Site visit", client_id: "c7", start_date: date(0), end_date: null, start_time: "15:00", end_time: null, priority: "Medium", notes: "", done: false, created_by: U, created_at: day(-3), updated_at: day(-3) },
     { id: "e3", title: "Sahyadri MSA follow-up", event_type: "Task", client_id: "c3", start_date: date(-1), end_date: null, start_time: null, end_time: null, priority: "High", notes: "", done: false, created_by: U, created_at: day(-3), updated_at: day(-3) },
   ],
-  releases: [{ id: "r1", version: "v0.9", release_date: date(10), summary: "Assistant learning", created_at: day(-5) }],
+  releases: [
+    { id: "r2", version: "v1.0", release_date: date(-2), summary: "Faster start-up and a nightly report.", product_id: P1, created_at: day(-2) },
+    { id: "r1", version: "v0.9", release_date: date(-12), summary: "Works in low light.", product_id: P1, created_at: day(-12) },
+  ],
   feature_items: [
-    { id: "f1", title: "Multi-camera sync", description: "", priority: "High", status: "Now", notes: "", release_id: "r1", created_by: U, created_at: day(-10), updated_at: day(-2) },
-    { id: "f2", title: "Operator reject dashboard", description: "", priority: "Medium", status: "Next", notes: "", release_id: null, created_by: U, created_at: day(-10), updated_at: day(-4) },
-    { id: "f3", title: "Edge model OTA updates", description: "", priority: "Low", status: "Inbox", notes: "", release_id: null, created_by: U, created_at: day(-10), updated_at: day(-6) },
+    fi("f1", "Multi-camera sync", "Now", { value_score: 4, effort_score: 3, owner_email: "demo@example.com", target_date: date(6) }),
+    fi("f2", "Operator reject dashboard", "Next", { value_score: 4, effort_score: 2, owner_email: "teammate@example.com", promise_client_id: "c3", promise_date: date(12), target_date: date(10) }),
+    fi("f3", "Edge model OTA updates", "Inbox", { value_score: 3, effort_score: 4 }),
+    fi("f4", "Shift-wise defect report (PDF)", "Inbox", { value_score: 3, effort_score: 1, created_at: day(-3) }),
+    fi("f5", "PLC reject signal over Profinet", "Now", { value_score: 5, effort_score: 3, owner_email: "lead@example.com", target_date: date(-2), promise_client_id: "c1", promise_date: date(-3) }),
+    fi("f6", "Label OCR for pharma packs", "Later", { value_score: 4, effort_score: 5 }),
+    fi("f7", "Auto-retrain from operator feedback", "Inbox", { created_at: day(-1) }),
+    fi("f8", "Night-shift low-light mode", "Shipped", { value_score: 3, effort_score: 2, release_id: "r1" }),
+    fi("f9", "Export reject images to CSV", "Shipped", { value_score: 2, effort_score: 1 }),
+    fi("f10", "Gripper force presets", "Next", { product_id: P2, value_score: 3, effort_score: 2 }),
+  ],
+  feature_requests: [
+    fr("f1", "c1", 6.5), fr("f1", "c7", 4),
+    fr("f2", "c3", 8, "Needed before their audit"), fr("f2", "c5", 3.5), fr("f2", "c9", 2),
+    fr("f4", "c4", 1.5),
+    fr("f5", "c1", 12, "Blocks go-live on line 3"), fr("f5", "c4", 5),
+    fr("f6", "c3", 9), fr("f6", "c8", null),
+    fr("f7", "c5", null),
+    fr("f8", "c4", null), fr("f8", "c9", null),
+    fr("f9", "c1", null),
+    fr("f10", "c2", 3), fr("f10", "c7", null),
   ],
   hardware_items: [
     { id: "h1", name: "Area-scan camera 5MP", model: "GigE 5MP", stock_count: 4, vendor_note: "", lead_time: "2 weeks", status: "In Stock", price: 85000, linked_feature_id: null, client_id: null, created_by: U, created_at: day(-20), updated_at: day(-2) },

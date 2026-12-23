@@ -1,38 +1,52 @@
-import { useState, useEffect } from "react";
-import { Inbox, Trello, History, Cpu } from "../../lib/icons";
+import { useState, useEffect, useMemo } from "react";
+import { Inbox, Trello, History } from "../../lib/icons";
 import { supabase } from "../../supabaseClient";
 import {
   fetchFeatures, insertFeature, updateFeature, deleteFeature, emptyFeature,
-  fetchReleases, insertRelease, updateRelease, deleteRelease,
+  fetchFeatureRequests, insertFeatureRequest, updateFeatureRequest, deleteFeatureRequest,
+  fetchReleases, insertRelease, deleteRelease,
   fetchHardware, insertHardware, updateHardware, deleteHardware, emptyHardware,
 } from "../../lib/productApi";
-import { fetchClients } from "../../lib/api";
+import { fetchClients, fetchAllProfiles } from "../../lib/api";
+import { uid } from "../../lib/helpers";
 import { useTabIndicator } from "../../lib/motion";
 import FeatureInbox from "./FeatureInbox";
 import RoadmapBoard from "./RoadmapBoard";
 import ChangelogPanel from "./ChangelogPanel";
 import HardwarePanel from "./HardwarePanel";
+import IdeaDrawer from "./IdeaDrawer";
 import { refreshWhenIdle } from "../../lib/editGuard";
 import { useToast } from "../Toast";
 import { SkeletonLine, SkeletonBlock } from "../Skeleton";
 
-export default function ProductWorkspace({ session, initialTab }) {
+export default function ProductWorkspace({ session, initialTab, products = [], productFilter = "all" }) {
   const [tab, setTab] = useState(initialTab || "inbox"); // inbox | roadmap | changelog | hardware
   const tabsRef = useTabIndicator();
   const [features, setFeatures] = useState(null);
   const [releases, setReleases] = useState(null);
   const [hardware, setHardware] = useState(null);
   const [clients, setClients] = useState(null);
+  const [requests, setRequests] = useState([]); // which clients asked for which idea
+  const [ready, setReady] = useState(false); // supabase-roadmap.sql has run (products, scores, owners…)
+  const [profiles, setProfiles] = useState([]);
+  const [openId, setOpenId] = useState(null); // the idea shown in the side panel
   const userId = session?.user?.id;
+  const userEmail = session?.user?.email || "";
   const toast = useToast();
 
   async function loadAll() {
     try {
-      const [f, r, h, c] = await Promise.all([fetchFeatures(), fetchReleases(), fetchHardware(), fetchClients()]);
+      const [f, r, h, c, q, p] = await Promise.all([
+        fetchFeatures(), fetchReleases(), fetchHardware(), fetchClients(),
+        fetchFeatureRequests().catch(() => []), fetchAllProfiles().catch(() => []),
+      ]);
       setFeatures(f);
       setReleases(r);
       setHardware(h);
       setClients(c);
+      setReady(q !== null);
+      setRequests(q || []);
+      setProfiles(p);
     } catch (e) {
       console.warn("product workspace load failed", e);
       setFeatures((f) => f ?? []);
@@ -48,12 +62,24 @@ export default function ProductWorkspace({ session, initialTab }) {
       .channel("product-workspace-changes")
       .on("postgres_changes", { event: "*", schema: "public", table: "feature_items" }, () => refreshWhenIdle(loadAll))
       .on("postgres_changes", { event: "*", schema: "public", table: "releases" }, () => refreshWhenIdle(loadAll))
+      .on("postgres_changes", { event: "*", schema: "public", table: "feature_requests" }, () => refreshWhenIdle(loadAll))
       .on("postgres_changes", { event: "*", schema: "public", table: "hardware_items" }, () => refreshWhenIdle(loadAll))
       .on("postgres_changes", { event: "*", schema: "public", table: "clients" }, () => refreshWhenIdle(loadAll))
       .subscribe();
     return () => supabase.removeChannel(channel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Each product has its own roadmap. Rows without a product (made before products) show everywhere.
+  const productId = ready && productFilter !== "all" ? productFilter : null;
+  const product = products.find((p) => p.id === (productId || products[0]?.id)) || null;
+  const scoped = useMemo(() => {
+    const inProduct = (row) => !productId || !row.product_id || row.product_id === productId;
+    return {
+      features: (features || []).filter(inProduct),
+      releases: (releases || []).filter(inProduct),
+    };
+  }, [features, releases, productId]);
 
   if (features === null || releases === null || hardware === null || clients === null) {
     return (
@@ -66,13 +92,50 @@ export default function ProductWorkspace({ session, initialTab }) {
     );
   }
 
-  async function addFeature(title) {
-    const item = { ...emptyFeature(), title };
+  // New ideas and releases go to the product being viewed, else the first product.
+  const newProductId = productFilter !== "all" ? productFilter : products[0]?.id || null;
+  const extras = () => (ready ? { product_id: newProductId, owner_email: "" } : {});
+
+  async function addFeature(title, clientId) {
+    const item = { ...emptyFeature(extras()), title };
     setFeatures((fs) => [item, ...fs]);
     try {
       await insertFeature(item, userId);
+      if (clientId && ready) await addRequest(item.id, clientId);
     } catch (e) {
-      toast.error("Couldn't save idea", e.message, () => addFeature(title));
+      toast.error("Couldn't save idea", e.message, () => addFeature(title, clientId));
+      loadAll();
+    }
+  }
+
+  async function addRequest(featureId, clientId, fields = {}) {
+    if (requests.some((r) => r.feature_id === featureId && r.client_id === clientId)) return;
+    const row = { id: uid(), feature_id: featureId, client_id: clientId, deal_value: null, note: "", created_at: new Date().toISOString(), ...fields };
+    setRequests((rs) => [...rs, row]);
+    try {
+      await insertFeatureRequest(row, userId);
+    } catch (e) {
+      toast.error("Couldn't link the client", e.message);
+      loadAll();
+    }
+  }
+
+  async function patchRequest(id, patch) {
+    setRequests((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    try {
+      await updateFeatureRequest(id, patch);
+    } catch (e) {
+      toast.error("Couldn't save changes", e.message, () => patchRequest(id, patch));
+      loadAll();
+    }
+  }
+
+  async function removeRequest(id) {
+    setRequests((rs) => rs.filter((r) => r.id !== id));
+    try {
+      await deleteFeatureRequest(id);
+    } catch (e) {
+      toast.error("Couldn't remove the client", e.message);
       loadAll();
     }
   }
@@ -88,7 +151,9 @@ export default function ProductWorkspace({ session, initialTab }) {
   }
 
   async function removeFeature(id) {
+    if (openId === id) setOpenId(null);
     setFeatures((fs) => fs.filter((f) => f.id !== id));
+    setRequests((rs) => rs.filter((r) => r.feature_id !== id));
     try {
       await deleteFeature(id);
     } catch (e) {
@@ -97,7 +162,8 @@ export default function ProductWorkspace({ session, initialTab }) {
     }
   }
 
-  async function addRelease(release) {
+  async function addRelease(fields) {
+    const release = { ...fields, ...(ready ? { product_id: newProductId } : {}) };
     setReleases((rs) => [release, ...rs]);
     try {
       await insertRelease(release);
@@ -172,10 +238,33 @@ export default function ProductWorkspace({ session, initialTab }) {
       </div>
       )}
 
-      {tab === "inbox" && <FeatureInbox items={features} onAdd={addFeature} onUpdate={patchFeature} onDelete={removeFeature} />}
-      {tab === "roadmap" && <RoadmapBoard items={features} onUpdate={patchFeature} onDelete={removeFeature} />}
+      {tab === "inbox" && (
+        <FeatureInbox
+          items={scoped.features} requests={requests} clients={clients} ready={ready} product={productId ? product : null}
+          onAdd={addFeature} onOpen={setOpenId}
+        />
+      )}
+      {tab === "roadmap" && (
+        <RoadmapBoard
+          items={scoped.features} requests={requests} clients={clients} profiles={profiles} product={productId ? product : null}
+          onUpdate={patchFeature} onOpen={setOpenId} onShowChangelog={() => setTab("changelog")}
+        />
+      )}
       {tab === "changelog" && (
-        <ChangelogPanel items={features} releases={releases} onAddRelease={addRelease} onDeleteRelease={removeRelease} onAssignRelease={assignRelease} />
+        <ChangelogPanel
+          items={scoped.features} releases={scoped.releases} requests={requests} clients={clients} profiles={profiles} products={products}
+          product={productId ? product : null} userEmail={userEmail}
+          onAddRelease={addRelease} onDeleteRelease={removeRelease} onAssignRelease={assignRelease} onOpen={setOpenId}
+        />
+      )}
+      {tab !== "hardware" && (
+        <IdeaDrawer
+          item={features.find((f) => f.id === openId) || null}
+          requests={requests} clients={clients} profiles={profiles} products={products} ready={ready} productId={productId}
+          onClose={() => setOpenId(null)}
+          onUpdate={patchFeature} onDelete={removeFeature}
+          onAddRequest={addRequest} onUpdateRequest={patchRequest} onRemoveRequest={removeRequest}
+        />
       )}
       {tab === "hardware" && (
         <HardwarePanel items={hardware} features={features} clients={clients} onAdd={addHardware} onUpdate={patchHardware} onDelete={removeHardware} />

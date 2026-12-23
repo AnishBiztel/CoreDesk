@@ -9,6 +9,10 @@ function builder(table) {
   const st = { op: "select", filters: [], orders: [], limit: null, single: false, maybe: false, payload: null, returning: false };
   const matches = (r) => st.filters.every(([kind, col, val]) => kind === "eq" ? r[col] === val : kind === "neq" ? r[col] !== val : kind === "isnull" ? r[col] == null : kind === "notnull" ? r[col] != null : kind === "in" ? val.includes(r[col]) : true);
   const exec = () => {
+    // localStorage "mock.missing" = "feature_requests,…" acts as if those tables were never set up.
+    if ((localStorage.getItem("mock.missing") || "").split(",").includes(table)) {
+      return { data: null, error: { code: "PGRST205", message: `Could not find the table 'public.${table}' in the schema cache` } };
+    }
     // Writes change the in-memory fixtures, so a test sees its own inserts, updates and deletes.
     if (st.op !== "select") {
       const store = (FIXTURES[table] ||= []);

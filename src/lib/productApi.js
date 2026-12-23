@@ -3,9 +3,11 @@ import { uid } from "./helpers";
 
 /* ---------- feature items (Idea Inbox + Roadmap) ---------- */
 
-export function emptyFeature() {
+// extra: fields that only exist once supabase-roadmap.sql has run (product, scores, owner…).
+export function emptyFeature(extra = {}) {
   const now = new Date().toISOString();
   return {
+    ...extra,
     id: uid(),
     title: "",
     description: "",
@@ -39,6 +41,38 @@ export async function updateFeature(id, patch) {
 
 export async function deleteFeature(id) {
   const { error } = await supabase.from("feature_items").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/* ---------- feature requests: which clients asked for an idea ---------- */
+
+function noTable(err) {
+  const msg = String(err?.message || "");
+  return err?.code === "42P01" || err?.code === "PGRST205" || (/feature_requests/.test(msg) && /(not find|does not exist|schema cache)/i.test(msg));
+}
+
+// null when supabase-roadmap.sql hasn't been run yet (no table), so the page can work without it.
+export async function fetchFeatureRequests() {
+  const { data, error } = await supabase.from("feature_requests").select("*").order("created_at", { ascending: true });
+  if (error) {
+    if (noTable(error)) return null;
+    throw error;
+  }
+  return data || [];
+}
+
+export async function insertFeatureRequest(row, userId) {
+  const { error } = await supabase.from("feature_requests").insert({ ...row, created_by: userId || null });
+  if (error) throw error;
+}
+
+export async function updateFeatureRequest(id, patch) {
+  const { error } = await supabase.from("feature_requests").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteFeatureRequest(id) {
+  const { error } = await supabase.from("feature_requests").delete().eq("id", id);
   if (error) throw error;
 }
 

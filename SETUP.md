@@ -29,7 +29,7 @@ simply marked "isn't set up yet". Run each file once in **SQL Editor**, in this
 order. Every file is safe to run again. For the three marked *Backup first*,
 click **Backup** in the app before running it.
 
-1. `supabase-products.sql`: Products, each with its own roadmap *(Backup first)*
+1. `supabase-products.sql`: Products and the product filter *(Backup first)*
 2. `supabase-schedule.sql`: Schedule calendar *(Backup first)*
 3. `supabase-live-support.sql`: Live Support log *(Backup first)*
 4. `supabase-appearance.sql`: team default accent colour (Settings → Appearance)
@@ -42,6 +42,8 @@ click **Backup** in the app before running it.
 11. `supabase-owner.sql`: Product Owner role, names, and sign-in for chosen
     addresses outside @biztel.ai (see section 6)
 12. `supabase-bom-sheets.sql`: Hardware / BOM → Sheets (Excel-like BOM sheets)
+13. `supabase-roadmap.sql`: Roadmap per product, idea scores, clients who asked
+    (with deal value), owners, target dates and promises (needs step 1 first)
 
 **Note on roles:** the very first person to sign up becomes an **admin**
 automatically; everyone after that is a **member**. Admins can permanently
